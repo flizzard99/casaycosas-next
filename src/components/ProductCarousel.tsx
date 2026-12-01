@@ -4,6 +4,8 @@ import Image from 'next/image';
 import { estilosEncuadre, parsearEncuadre } from '@/lib/encuadre';
 import { useState, useRef, useCallback } from 'react';
 
+const marco = 'product-photo-square rounded-xl border shop-divider shop-image-surface';
+
 export default function ProductCarousel({ images, alt }: { images: string[]; alt: string }) {
   const [indice, setIndice] = useState(0);
   const total = images.length;
@@ -35,7 +37,7 @@ export default function ProductCarousel({ images, alt }: { images: string[]; alt
 
   if (total === 0) {
     return (
-      <div className="w-full h-full flex items-center justify-center shop-muted text-sm shop-image-surface">
+      <div className={`${marco} flex items-center justify-center text-sm shop-muted`}>
         Sin imagen
       </div>
     );
@@ -45,7 +47,7 @@ export default function ProductCarousel({ images, alt }: { images: string[]; alt
 
   return (
     <div
-      className="product-watermark relative h-full w-full overflow-hidden shop-image-surface"
+      className={`${marco} product-watermark`}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       onKeyDown={handleKeyDown}

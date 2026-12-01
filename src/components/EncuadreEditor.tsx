@@ -209,7 +209,7 @@ export default function EncuadreEditor({ url, onCancelar, onGuardarEncuadre, onR
 
         <p className="text-xs text-verde-noche/60 mb-4 leading-relaxed">
           {modo === 'encuadrar'
-            ? 'Mueve la imagen y ajusta el zoom. Al guardar, se conserva el original y se aplica el encuadre solo en la tarjeta del catálogo.'
+            ? 'Mueve la imagen y ajusta el zoom. Al guardar, se conserva el original y se aplica el encuadre en la tarjeta y la galería del producto.'
             : 'Define el recorte. Se generará una nueva imagen 1200×1200 px que reemplazará la original.'}
         </p>
 

@@ -54,6 +54,15 @@ body {
   .catalog-results-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
+.product-photo-square {
+  position: relative;
+  align-self: start;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+}
+
 .product-watermark::after {
   content: '';
   position: absolute;

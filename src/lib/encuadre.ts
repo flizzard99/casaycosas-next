@@ -69,7 +69,7 @@ export function quitarEncuadre(url: string): string {
 }
 
 export function estilosEncuadre(e: Encuadre | null): CSSProperties {
-  if (!e) return { objectFit: 'contain' };
+  if (!e) return { objectFit: 'cover', objectPosition: 'center' };
   const px = `${(e.focalX * 100).toFixed(1)}%`;
   const py = `${(e.focalY * 100).toFixed(1)}%`;
   return {
