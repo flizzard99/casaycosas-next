@@ -7,6 +7,10 @@ export function precioActual(producto: { price: number; precioOferta?: number | 
   return oferta && oferta > 0 && oferta < producto.price ? oferta : producto.price;
 }
 
+export function precioComprable(precio: unknown): boolean {
+  return typeof precio === 'number' && Number.isInteger(precio) && precio > 0;
+}
+
 export function esOferta(producto: { price: number; precioOferta?: number | null; remate?: boolean }) {
   return !producto.remate && precioActual(producto) < producto.price;
 }

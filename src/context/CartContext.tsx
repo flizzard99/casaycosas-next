@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
+import { precioComprable } from '@/lib/precios';
 
 export type CartItem = {
   id: number;
@@ -39,7 +40,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) setItems(JSON.parse(raw));
+      if (raw) {
+        const guardados = JSON.parse(raw);
+        if (Array.isArray(guardados)) setItems(guardados.filter((item) => precioComprable(item?.price)));
+      }
     } catch {
       // localStorage no disponible o corrupto
     }
@@ -56,6 +60,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items, hydrated]);
 
   function addItem(item: Omit<CartItem, 'qty'>, qty = 1) {
+    if (!precioComprable(item.price)) return;
     setItems((prev) => {
       const clave = claveCarrito(item);
       const existente = prev.find((p) => claveCarrito(p) === clave);

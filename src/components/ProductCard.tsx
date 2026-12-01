@@ -9,7 +9,7 @@ import { useCart } from '@/context/CartContext';
 import type { Producto } from '@/lib/types';
 import { parsearEncuadre, estilosEncuadre } from '@/lib/encuadre';
 
-import { precioActual } from '@/lib/precios';
+import { precioActual, precioComprable } from '@/lib/precios';
 import PrecioProducto from './PrecioProducto';
 
 export default function ProductCard({ producto }: { producto: Producto }) {
@@ -20,6 +20,7 @@ export default function ProductCard({ producto }: { producto: Producto }) {
   const sinStock = producto.stock <= 0;
   const tieneVarias = (producto.images?.length || 0) > 1;
   const precio = precioActual(producto);
+  const comprable = precioComprable(precio);
   const enOferta = precio < producto.price;
 
   const [qty, setQty] = useState(1);
@@ -66,8 +67,8 @@ export default function ProductCard({ producto }: { producto: Producto }) {
           <PrecioProducto producto={producto} className="text-base font-semibold shop-accent" />
           {enOferta && <span className="shop-offer-badge rounded px-1.5 text-xs font-semibold" aria-hidden="true">Oferta</span>}
         </div>
-        {producto.stock === 1 && <p className="mt-2 text-xs font-semibold shop-accent">Quedan las últimas unidades</p>}
-        {!sinStock && !producto.variantes.length && (
+        {comprable && producto.stock === 1 && <p className="mt-2 text-xs font-semibold shop-accent">Quedan las últimas unidades</p>}
+        {comprable && !sinStock && !producto.variantes.length && (
           <div className="flex items-center justify-center gap-2 mt-3">
               <button
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
@@ -88,11 +89,11 @@ export default function ProductCard({ producto }: { producto: Producto }) {
               </button>
             </div>
           )}
-          {producto.variantes.length && !sinStock ? (
+          {producto.variantes.length && comprable && !sinStock ? (
             <Link href={`/producto/${producto.id}`} prefetch={false} className="shop-button mt-3 px-2 py-2 text-xs">Elegir {tipoVariantes(producto.variantes).toLowerCase()}</Link>
           ) : (
           <button
-            disabled={sinStock}
+            disabled={!comprable || sinStock}
             onClick={() => {
               addItem({ id: producto.id, name: producto.name, price: precio, image_url: imagenLimpia, stock: producto.stock }, qty);
               setQty(1);
@@ -101,7 +102,7 @@ export default function ProductCard({ producto }: { producto: Producto }) {
             }}
             className="shop-button mt-3 px-2 py-2 text-xs"
           >
-            {sinStock ? 'Sin stock' : agregado ? '✓ Agregado' : 'Agregar al carrito'}
+            {!comprable ? 'No disponible para compra' : sinStock ? 'Sin stock' : agregado ? '✓ Agregado' : 'Agregar al carrito'}
           </button>
           )}
       </div>

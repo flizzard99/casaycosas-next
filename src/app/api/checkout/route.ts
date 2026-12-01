@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: error.mensajePublico, code: error.codigo }, { status: 503 });
     }
     const detalle = error instanceof Error ? error.message : '';
-    if (/^(Stock insuficiente|Producto \d+ no encontrado|El precio de los productos cambió|La sesión de pago corresponde|Total de compra inválido|Selecciona una variante|El pedido fue eliminado)/.test(detalle)) {
+    if (/^(Stock insuficiente|Producto \d+ no encontrado|Producto sin precio de venta:|El precio de los productos cambió|La sesión de pago corresponde|Total de compra inválido|Selecciona una variante|El pedido fue eliminado)/.test(detalle)) {
       return NextResponse.json({ error: detalle }, { status: 409 });
     }
     console.error('[checkout] No se pudo completar el pedido.');

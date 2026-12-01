@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { categoriaDefinida, type Linea } from './lineas';
 import { MAX_DESTACADOS, TITULO_DESTACADOS } from './destacados';
 import { nombreConVariante } from './variantes';
-import { precioActual } from './precios';
+import { precioActual, precioComprable } from './precios';
 import { ENVIO_CHILE, MARGEN_CONFIRMACION_TARJETA_MINUTOS, TRANSFERENCIA_RESERVA_HORAS, type DatosTransferencia, type MetodoPago } from './checkout';
 import type { Config, DisenoSeccion, FeaturedConfig, Producto, ProductoInput, Variante } from './types';
 
@@ -558,7 +558,7 @@ export async function crearPedido(items: ItemCompra[], clienteNombre: string, cl
       const p = res.rows[0];
       if (!p) throw new Error(`Producto ${item.id} no encontrado`);
       const precio = precioActual({ price: p.price, precioOferta: p.precio_oferta });
-      if (!Number.isInteger(precio) || precio <= 0) throw new Error('Total de compra inválido');
+      if (!precioComprable(precio)) throw new Error(`Producto sin precio de venta: «${p.name}». Quítalo del carrito para continuar.`);
       const variantes: Variante[] = p.variantes;
       const variante = variantes.find((v) => v.id === item.varianteId);
       if ((variantes.length > 0 || item.varianteId) && !variante) {

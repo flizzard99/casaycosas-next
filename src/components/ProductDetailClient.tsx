@@ -10,11 +10,13 @@ import type { Producto } from '@/lib/types';
 import { tienda } from '@/lib/config';
 import { etiquetaVariante, nombreConVariante, tipoVariantes } from '@/lib/variantes';
 
-import { esOferta, precioActual } from '@/lib/precios';
+import { esOferta, precioActual, precioComprable } from '@/lib/precios';
 import PrecioProducto from './PrecioProducto';
 
 export default function ProductDetailClient({ linea, producto, relacionados = [] }: { linea: Linea; producto: Producto; relacionados?: Producto[] }) {
   const { addItem } = useCart();
+  const precio = precioActual(producto);
+  const comprable = precioComprable(precio);
   const sinStock = producto.stock <= 0;
   const imagenes = producto.images?.length ? producto.images : producto.image_url ? [producto.image_url] : [];
 
@@ -68,11 +70,11 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
               </select>
             </div>
           )}
-          {!sinStock && <p role="status" className={ultimasUnidades ? 'mt-3 text-xs font-semibold shop-accent' : 'sr-only'}>
+          {comprable && !sinStock && <p role="status" className={ultimasUnidades ? 'mt-3 text-xs font-semibold shop-accent' : 'sr-only'}>
             {ultimasUnidades ? 'Quedan las últimas unidades' : ''}
           </p>}
 
-          {!sinStock && maxQty > 0 && (
+          {comprable && !sinStock && maxQty > 0 && (
             <div className="flex items-center gap-3 mt-6">
               <span className="shop-muted text-sm">Cantidad:</span>
               <div className="flex items-center border shop-divider rounded-md">
@@ -99,13 +101,13 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
 
           <div className="flex flex-col sm:flex-row gap-3 mt-4">
             <button
-              disabled={maxQty <= 0}
+              disabled={!comprable || maxQty <= 0}
               onClick={() => {
                 addItem({
                   id: producto.id,
                   name: nombreConVariante(producto.name, variante),
                   varianteId: variante?.id,
-                  price: precioActual(producto),
+                  price: precio,
                   image_url: imagenes[0] || '',
                   stock: maxQty
                 }, qty);
@@ -115,7 +117,7 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
               }}
               className="shop-button flex-1"
             >
-              {sinStock ? 'Sin stock' : requiereVariante && !variante ? indicacion : agregado ? '✓ Agregado al carrito' : 'Agregar al carrito'}
+              {!comprable ? 'No disponible para compra' : sinStock ? 'Sin stock' : requiereVariante && !variante ? indicacion : agregado ? '✓ Agregado al carrito' : 'Agregar al carrito'}
             </button>
           </div>
 
