@@ -64,8 +64,9 @@ export default function ProductCard({ producto }: { producto: Producto }) {
         </Link>
         <div className="mt-2 flex flex-1 flex-wrap content-start items-baseline gap-x-2 gap-y-1">
           <PrecioProducto producto={producto} className="text-base font-semibold shop-accent" />
-          {enOferta && <span className="shop-stock-badge rounded px-1.5 text-xs font-semibold" aria-hidden="true">Oferta</span>}
+          {enOferta && <span className="shop-offer-badge rounded px-1.5 text-xs font-semibold" aria-hidden="true">Oferta</span>}
         </div>
+        {producto.stock === 1 && <p className="mt-2 text-xs font-semibold shop-accent">Quedan las últimas unidades</p>}
         {!sinStock && !producto.variantes.length && (
           <div className="flex items-center justify-center gap-2 mt-3">
               <button

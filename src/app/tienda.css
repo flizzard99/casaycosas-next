@@ -145,6 +145,7 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
   border-radius: .65rem;
 }
 .shop-chip { padding: .3rem .8rem; border: 1px solid var(--shop-line); border-radius: 99rem; }
+.shop-chip.catalog-filter-button { width: 100%; justify-content: flex-start; text-align: left; }
 .shop-chip[aria-pressed='true'], .shop-button {
   background: var(--shop-accent);
   border-color: var(--shop-accent);
@@ -175,6 +176,7 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
 .legal-content li + li { margin-top: .45rem; }
 .legal-content a { color: var(--shop-accent); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .shop-action-done, .shop-stock-badge { background: var(--shop-accent); color: var(--shop-on-accent); }
+.shop-offer-badge { background: #ffda70; color: #392706; }
 .shop-header {
   position: sticky;
   top: 0;

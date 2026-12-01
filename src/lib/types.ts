@@ -8,6 +8,7 @@ export type Producto = {
   description: string;
   category: string;
   subcategoria: string;
+  ordenCatalogo?: number | null;
   image_url: string;
   instagram_url: string;
   visible: boolean;
@@ -26,6 +27,7 @@ export type ProductoInput = {
   description?: string;
   category: string;
   subcategoria?: string;
+  ordenCatalogo?: number | null;
   image_url?: string;
   instagram_url?: string;
   price?: number;

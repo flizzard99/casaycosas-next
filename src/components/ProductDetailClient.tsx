@@ -10,7 +10,7 @@ import type { Producto } from '@/lib/types';
 import { tienda } from '@/lib/config';
 import { etiquetaVariante, nombreConVariante, tipoVariantes } from '@/lib/variantes';
 
-import { precioActual } from '@/lib/precios';
+import { esOferta, precioActual } from '@/lib/precios';
 import PrecioProducto from './PrecioProducto';
 
 export default function ProductDetailClient({ linea, producto, relacionados = [] }: { linea: Linea; producto: Producto; relacionados?: Producto[] }) {
@@ -27,6 +27,7 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
   const [qty, setQty] = useState(1);
   const [agregado, setAgregado] = useState(false);
   const maxQty = variante?.stock ?? (requiereVariante ? 0 : producto.stock);
+  const ultimasUnidades = (variante?.stock ?? producto.stock) === 1;
 
   return (
     <div className="store-shell py-7 sm:py-10">
@@ -42,18 +43,19 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
         <div className="flex flex-col md:py-6">
           <div className="shop-accent text-sm font-semibold">{grupoProducto(producto, linea)}{producto.subcategoria ? ` · ${producto.subcategoria}` : ''}</div>
           <h1 className="shop-display balance-text mt-2 text-3xl sm:text-4xl">{producto.name}</h1>
-          <PrecioProducto producto={producto} className="shop-accent text-2xl font-semibold mt-3" />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <PrecioProducto producto={producto} className="shop-accent text-2xl font-semibold" />
+            {esOferta(producto) && <span className="shop-offer-badge rounded px-2 py-1 text-xs font-semibold" aria-hidden="true">Oferta</span>}
+          </div>
 
-          {producto.stock > 0 ? (
-            <p className="shop-muted text-xs mt-1">Stock disponible: {producto.stock}</p>
-          ) : (
+          {sinStock && (
             <span className="shop-stock-badge mt-1 self-start rounded px-2 py-1 text-xs font-semibold">
               Agotado
             </span>
           )}
 
           {producto.description && (
-            <p className="shop-muted text-sm leading-relaxed mt-5">{producto.description}</p>
+            <p className="shop-muted mt-5 whitespace-pre-wrap break-words text-sm leading-relaxed">{producto.description}</p>
           )}
 
           {requiereVariante && (
@@ -66,9 +68,11 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
                   <option key={v.id} value={v.id} disabled={v.stock <= 0}>{etiquetaVariante(v)}{v.stock <= 0 ? ' · Agotado' : ''}</option>
                 ))}
               </select>
-              {variante && <span role="status" className="shop-muted text-xs">Stock de {etiquetaVariante(variante)}: {variante.stock}</span>}
             </div>
           )}
+          {!sinStock && <p role="status" className={ultimasUnidades ? 'mt-3 text-xs font-semibold shop-accent' : 'sr-only'}>
+            {ultimasUnidades ? 'Quedan las últimas unidades' : ''}
+          </p>}
 
           {!sinStock && maxQty > 0 && (
             <div className="flex items-center gap-3 mt-6">

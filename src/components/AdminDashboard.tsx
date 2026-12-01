@@ -1,7 +1,8 @@
 'use client';
 
 import AdminIcon from './AdminIcon';
-import { LINEAS, grupoProducto, lineaProducto, type Linea } from '@/lib/lineas';
+import { LINEAS, claveSubcategoria, grupoProducto, lineaProducto, nombresSubcategorias, normalizarBusqueda, type Linea } from '@/lib/lineas';
+import { compararOrdenCatalogo, compararRecientes } from '@/lib/ordenCatalogo';
 import { destacadosDeLinea, TITULO_DESTACADOS } from '@/lib/destacados';
 import { precioActual } from '@/lib/precios';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -62,7 +63,9 @@ function etiquetaPago(pedido: Pedido) {
   return pedido.estado === 'pendiente' ? `${metodo} · Pendiente de pago` : metodo;
 }
 
-type Orden = 'recientes' | 'nombre' | 'precio-asc' | 'precio-desc' | 'stock-desc';
+type Orden = 'catalogo' | 'recientes' | 'nombre' | 'precio-asc' | 'precio-desc' | 'stock-desc';
+const FILTRO_CATEGORIA_INICIAL = { linea: '' as Linea | '', grupo: '', subcategoria: '' };
+const claseFiltro = 'min-h-10 w-full rounded-lg px-2 text-left text-sm hover:bg-crema/50 aria-pressed:bg-verde-noche aria-pressed:text-white';
 
 export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [productos, setProductos] = useState<Producto[]>([]);
@@ -71,9 +74,9 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [featured, setFeatured] = useState(FEATURED_DEFAULT);
   const [lineaDestacados, setLineaDestacados] = useState<Linea>('matera');
   const [busqueda, setBusqueda] = useState('');
-  const [categoriaFiltro, setCategoriaFiltro] = useState('todas');
+  const [categoriaFiltro, setCategoriaFiltro] = useState(FILTRO_CATEGORIA_INICIAL);
   const [estadoFiltro, setEstadoFiltro] = useState<FiltroEstado>('todos');
-  const [orden, setOrden] = useState<Orden>('recientes');
+  const [orden, setOrden] = useState<Orden>('catalogo');
   const [cargando, setCargando] = useState(true);
   const [editando, setEditando] = useState<Producto | null>(null);
   const [creandoNuevo, setCreandoNuevo] = useState(false);
@@ -256,13 +259,19 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     return { total: productos.length, enStock, agotados, categorias: categorias.length };
   }, [productos, categorias]);
 
+  const subcategoriasFiltro = useMemo(() => nombresSubcategorias(productos
+    .filter((p) => categoriaFiltro.linea && lineaProducto(p) === categoriaFiltro.linea && grupoProducto(p, categoriaFiltro.linea) === categoriaFiltro.grupo)
+    .map((p) => p.subcategoria)), [productos, categoriaFiltro.linea, categoriaFiltro.grupo]);
+
   const filtrados = useMemo(() => {
-    const term = busqueda.trim().toLowerCase();
+    const term = normalizarBusqueda(busqueda);
     let result = productos.filter((p) => {
       const linea = lineaProducto(p);
       const grupo = grupoProducto(p, linea);
-      const porCategoria = categoriaFiltro === 'todas' || grupo === categoriaFiltro;
-      const porTexto = !term || `${p.name} ${p.category} ${p.subcategoria}`.toLowerCase().includes(term);
+      const porCategoria = (!categoriaFiltro.linea || linea === categoriaFiltro.linea) &&
+        (!categoriaFiltro.grupo || grupo === categoriaFiltro.grupo) &&
+        (!categoriaFiltro.subcategoria || claveSubcategoria(p.subcategoria) === claveSubcategoria(categoriaFiltro.subcategoria));
+      const porTexto = !term || normalizarBusqueda(`${p.name} ${p.category} ${grupo} ${p.subcategoria}`).includes(term);
       const porEstado =
         estadoFiltro === 'todos' ||
         (estadoFiltro === 'en-stock' && p.stock > 0) ||
@@ -278,7 +287,8 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
         case 'precio-asc': return precioActual(a) - precioActual(b);
         case 'precio-desc': return precioActual(b) - precioActual(a);
         case 'stock-desc': return b.stock - a.stock;
-        default: return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        case 'recientes': return compararRecientes(a, b);
+        default: return compararOrdenCatalogo(a, b);
       }
     });
     return result;
@@ -555,7 +565,8 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               </div>
 
               {/* Filtros */}
-              <div className="flex flex-col sm:flex-row flex-wrap gap-2 sm:gap-3 mb-5">
+              <div className="grid items-start gap-5 lg:grid-cols-[14rem_minmax(0,1fr)]">
+              <aside aria-label="Filtros de productos" className="grid gap-3 rounded-xl border border-verde-noche/10 bg-white p-4">
                 <input
                   value={busqueda}
                   onChange={(e) => { setBusqueda(e.target.value); setPagina(1); }}
@@ -564,16 +575,33 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   type="search"
                   className="flex-1 min-w-[150px] px-3 py-2 rounded-lg border border-verde-noche/15 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-verde/30"
                 />
-                <select
-                  value={categoriaFiltro}
-                  onChange={(e) => { setCategoriaFiltro(e.target.value); setPagina(1); }}
-                  className="px-3 py-2 rounded-lg border border-verde-noche/15 text-sm bg-white"
-                >
-                  <option value="todas">Todas las categorías</option>
-                  {categorias.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
+                <div role="group" aria-label="Secciones y categorías">
+                  <button type="button" className={claseFiltro} aria-pressed={!categoriaFiltro.linea}
+                    onClick={() => { setCategoriaFiltro(FILTRO_CATEGORIA_INICIAL); setPagina(1); }}>Todas las secciones</button>
+                  <ul className="mt-1 space-y-1">
+                    {(Object.keys(LINEAS) as Linea[]).map((linea) => (
+                      <li key={linea}>
+                        <button type="button" className={claseFiltro} aria-pressed={categoriaFiltro.linea === linea && !categoriaFiltro.grupo}
+                          onClick={() => { setCategoriaFiltro({ linea, grupo: '', subcategoria: '' }); setPagina(1); }}>{LINEAS[linea].nombre}</button>
+                        {categoriaFiltro.linea === linea && <ul className="ml-2 border-l border-verde-noche/15 pl-2" aria-label={`Categorías de ${LINEAS[linea].nombre}`}>
+                          {LINEAS[linea].grupos.map((grupo) => (
+                            <li key={grupo}>
+                              <button type="button" className={claseFiltro} aria-pressed={categoriaFiltro.grupo === grupo && !categoriaFiltro.subcategoria}
+                                onClick={() => { setCategoriaFiltro({ linea, grupo, subcategoria: '' }); setPagina(1); }}>{grupo}</button>
+                              {categoriaFiltro.grupo === grupo && subcategoriasFiltro.length > 0 &&
+                                <ul className="ml-2 border-l border-verde-noche/15 pl-2" aria-label={`Subcategorías de ${grupo}`}>
+                                  {subcategoriasFiltro.map((subcategoria) => <li key={subcategoria}>
+                                    <button type="button" className={claseFiltro} aria-pressed={categoriaFiltro.subcategoria === subcategoria}
+                                      onClick={() => { setCategoriaFiltro({ linea, grupo, subcategoria }); setPagina(1); }}>{subcategoria}</button>
+                                  </li>)}
+                                </ul>}
+                            </li>
+                          ))}
+                        </ul>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
                 <select
                   aria-label="Estado del producto"
                   value={estadoFiltro}
@@ -587,21 +615,24 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   <option value="remate">En {LINEAS.remate.nombre}</option>
                 </select>
                 <select
+                  aria-label="Orden de los productos"
                   value={orden}
                   onChange={(e) => { setOrden(e.target.value as Orden); setPagina(1); }}
                   className="px-3 py-2 rounded-lg border border-verde-noche/15 text-sm bg-white"
                 >
+                  <option value="catalogo">Orden del catálogo</option>
                   <option value="recientes">Más recientes</option>
                   <option value="nombre">Nombre A-Z</option>
                   <option value="precio-asc">Precio: menor a mayor</option>
                   <option value="precio-desc">Precio: mayor a menor</option>
                   <option value="stock-desc">Mayor stock</option>
                 </select>
-              </div>
+              </aside>
 
               {/* Grid de cards */}
+              <div className="min-w-0">
               {cargando ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
                   {Array.from({ length: 8 }).map((_, i) => (
                     <div key={i} className="bg-white rounded-xl shadow-sm p-4 animate-pulse">
                       <div className="w-full aspect-square bg-crema rounded-lg mb-3" />
@@ -619,7 +650,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   <p className="text-xs text-verde-noche/50 mb-3">
                     {filtrados.length} de {productos.length} productos · página {paginaActual} de {totalPaginas}
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 2xl:grid-cols-3">
                     {productosPagina.map((p) => {
                       const linea = lineaProducto(p);
                       const remateAutomatico = linea === 'remate' && lineaProducto({ ...p, remate: false }) === 'remate';
@@ -652,6 +683,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                               <h3 className="text-sm font-medium text-verde-noche line-clamp-2 leading-tight">{p.name}</h3>
                             </div>
                             <p className="mb-2 text-xs font-medium text-verde-oscuro">{LINEAS[linea].nombre} · {grupoProducto(p, linea)}{p.subcategoria ? ` · ${p.subcategoria}` : ''}</p>
+                            {p.ordenCatalogo != null && <p className="mb-2 text-xs text-verde-noche/70">Posición en catálogo: {p.ordenCatalogo}</p>}
                             <div className="flex items-center justify-between mb-3">
                               <PrecioProducto producto={p} className="text-sm font-semibold text-verde-oscuro" />
                               <span className={`rounded-full px-2 py-1 text-xs font-semibold ${stockColor}`}>
@@ -733,6 +765,8 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   )}
                 </>
               )}
+              </div>
+              </div>
             </>
           )}
 
@@ -894,6 +928,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
       {(creandoNuevo || editando) && (
         <ProductForm
           producto={editando}
+          productos={productos}
           onCancelar={() => { setCreandoNuevo(false); setEditando(null); }}
           onGuardado={() => { setCreandoNuevo(false); setEditando(null); recargarCatalogo(); }}
         />

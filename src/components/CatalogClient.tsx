@@ -1,6 +1,7 @@
 'use client';
 
-import { grupoProducto, LINEAS, normalizarBusqueda, type Linea } from '@/lib/lineas';
+import { claveSubcategoria, grupoProducto, LINEAS, nombresSubcategorias, normalizarBusqueda, type Linea } from '@/lib/lineas';
+import { compararOrdenCatalogo, compararRecientes } from '@/lib/ordenCatalogo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { esOferta, precioActual } from '@/lib/precios';
 import ProductCard from './ProductCard';
@@ -9,6 +10,7 @@ import type { Producto } from '@/lib/types';
 const PAGE_SIZE = 8;
 const CATEGORIA_OFERTAS = 'Ofertas';
 const ORDENES = [
+  { value: 'catalogo', label: 'Orden del catálogo' },
   { value: 'recientes', label: 'Más recientes' },
   { value: 'menor-precio', label: 'Menor precio' },
   { value: 'mayor-precio', label: 'Mayor precio' },
@@ -28,7 +30,7 @@ const INICIALES: Filtros = {
   busqueda: '',
   categoria: '',
   subcategoria: '',
-  orden: 'recientes',
+  orden: 'catalogo',
   disponibles: false,
   pagina: 1
 };
@@ -66,7 +68,7 @@ export default function CatalogClient({ productos, linea, ordenGrupos }: { produ
         busqueda: (query.get('q') ?? '').slice(0, 120),
         categoria,
         subcategoria: categoria && categoria !== CATEGORIA_OFERTAS ? (query.get('subcategoria') ?? '').slice(0, 80) : '',
-        orden: ORDENES.find((opcion) => opcion.value === query.get('orden'))?.value ?? 'recientes',
+        orden: ORDENES.find((opcion) => opcion.value === query.get('orden'))?.value ?? 'catalogo',
         disponibles: query.get('stock') === '1',
         pagina: Number.isSafeInteger(pagina) && pagina > 0 ? pagina : 1
       });
@@ -84,7 +86,7 @@ export default function CatalogClient({ productos, linea, ordenGrupos }: { produ
       q: siguientes.busqueda.trim(),
       categoria: siguientes.categoria,
       subcategoria: siguientes.subcategoria,
-      orden: siguientes.orden === 'recientes' ? '' : siguientes.orden,
+      orden: siguientes.orden === 'catalogo' ? '' : siguientes.orden,
       stock: siguientes.disponibles ? '1' : '',
       pagina: siguientes.pagina > 1 ? String(siguientes.pagina) : ''
     };
@@ -97,9 +99,9 @@ export default function CatalogClient({ productos, linea, ordenGrupos }: { produ
 
   const subcategorias = useMemo(() => {
     if (!filtros.categoria || filtros.categoria === CATEGORIA_OFERTAS) return [];
-    return [...new Set(indice
+    return nombresSubcategorias(indice
       .filter(({ grupo, producto }) => grupo === filtros.categoria && producto.subcategoria)
-      .map(({ producto }) => producto.subcategoria))].sort(nombres.compare);
+      .map(({ producto }) => producto.subcategoria));
   }, [indice, filtros.categoria]);
 
   const resultados = useMemo(() => {
@@ -107,7 +109,7 @@ export default function CatalogClient({ productos, linea, ordenGrupos }: { produ
     const coincidencias = indice
       .filter(({ producto, texto, grupo, oferta }) =>
         (!filtros.categoria || (filtros.categoria === CATEGORIA_OFERTAS ? oferta : grupo === filtros.categoria)) &&
-        (!filtros.subcategoria || producto.subcategoria === filtros.subcategoria) &&
+        (!filtros.subcategoria || claveSubcategoria(producto.subcategoria) === claveSubcategoria(filtros.subcategoria)) &&
         (!filtros.disponibles || producto.stock > 0) &&
         palabras.every((palabra) => texto.includes(palabra)))
       .map(({ producto }) => producto);
@@ -115,14 +117,14 @@ export default function CatalogClient({ productos, linea, ordenGrupos }: { produ
     if (filtros.orden === 'menor-precio') return coincidencias.sort((a, b) => precioActual(a) - precioActual(b));
     if (filtros.orden === 'mayor-precio') return coincidencias.sort((a, b) => precioActual(b) - precioActual(a));
     if (filtros.orden === 'nombre') return coincidencias.sort((a, b) => nombres.compare(a.name, b.name));
-    return coincidencias;
+    return coincidencias.sort(filtros.orden === 'recientes' ? compararRecientes : compararOrdenCatalogo);
   }, [indice, filtros]);
 
   const totalPaginas = Math.max(1, Math.ceil(resultados.length / PAGE_SIZE));
   const paginaActual = Math.min(filtros.pagina, totalPaginas);
   const inicio = (paginaActual - 1) * PAGE_SIZE;
   const visibles = resultados.slice(inicio, inicio + PAGE_SIZE);
-  const hayFiltros = !!(filtros.busqueda || filtros.categoria || filtros.subcategoria || filtros.disponibles || filtros.orden !== 'recientes');
+  const hayFiltros = !!(filtros.busqueda || filtros.categoria || filtros.subcategoria || filtros.disponibles || filtros.orden !== 'catalogo');
 
   function irPagina(pagina: number) {
     if (pagina === paginaActual || pagina < 1 || pagina > totalPaginas) return;
@@ -135,30 +137,9 @@ export default function CatalogClient({ productos, linea, ordenGrupos }: { produ
   const paginas = paginasVisibles(paginaActual, totalPaginas);
 
   return (
-    <section aria-label="Productos del catálogo" className="store-shell pb-14 pt-7 md:pb-20">
-      <div className="shop-panel rounded-2xl border p-4 sm:p-5">
-        {categorias.length > 0 && <div className="mb-4 flex flex-wrap gap-2" aria-label="Tipos de producto" role="group">
-          {['', ...categorias].map((grupo) => (
-            <button type="button" key={grupo} aria-pressed={filtros.categoria === grupo}
-              className="shop-chip" onClick={() => actualizar({ categoria: grupo, subcategoria: '' })}>
-              {grupo || 'Todos'}
-            </button>
-          ))}
-        </div>}
-        {subcategorias.length > 0 && (
-          <div className="mb-4 border-t border-[var(--shop-line)] pt-4">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] shop-muted">Subcategoría</p>
-            <div className="flex flex-wrap gap-2" role="group" aria-label={`Subcategorías de ${filtros.categoria}`}>
-              {['', ...subcategorias].map((subcategoria) => (
-                <button type="button" key={subcategoria} aria-pressed={filtros.subcategoria === subcategoria}
-                  className="shop-chip" onClick={() => actualizar({ subcategoria })}>
-                  {subcategoria || 'Todas'}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+    <section aria-label="Productos del catálogo" className="store-shell grid items-start gap-5 pb-14 pt-7 md:pb-20 lg:grid-cols-[13rem_minmax(0,1fr)] xl:gap-7">
+      <aside aria-label="Filtros del catálogo" className="shop-panel rounded-2xl border p-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
           <label className="grid gap-1.5 text-sm font-semibold">
             Buscar productos
             <input ref={campoBusqueda} type="search" value={filtros.busqueda} maxLength={120}
@@ -174,6 +155,26 @@ export default function CatalogClient({ productos, linea, ordenGrupos }: { produ
             </select>
           </label>
         </div>
+        <ul className="mt-4 grid grid-cols-2 gap-1 lg:grid-cols-1" aria-label="Categorías">
+          {['', ...categorias].map((grupo) => (
+            <li key={grupo} className={grupo && filtros.categoria === grupo && subcategorias.length ? 'col-span-full' : undefined}>
+              <button type="button" aria-pressed={filtros.categoria === grupo && !filtros.subcategoria}
+                className="shop-chip catalog-filter-button" onClick={() => actualizar({ categoria: grupo, subcategoria: '' })}>
+                {grupo || 'Todas las categorías'}
+              </button>
+              {grupo && filtros.categoria === grupo && subcategorias.length > 0 && (
+                <ul className="my-2 ml-2 grid gap-1 border-l shop-divider pl-2" aria-label={`Subcategorías de ${grupo}`}>
+                  {subcategorias.map((subcategoria) => (
+                    <li key={subcategoria}>
+                      <button type="button" aria-pressed={claveSubcategoria(filtros.subcategoria) === claveSubcategoria(subcategoria)}
+                        className="shop-chip catalog-filter-button" onClick={() => actualizar({ subcategoria })}>{subcategoria}</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
             <input type="checkbox" checked={filtros.disponibles}
@@ -188,15 +189,16 @@ export default function CatalogClient({ productos, linea, ordenGrupos }: { produ
             </button>
           )}
         </div>
-      </div>
+      </aside>
 
-      <p ref={inicioResultados} role="status" className="my-5 scroll-mt-28 shop-muted text-sm font-medium">
+      <div className="min-w-0">
+      <p ref={inicioResultados} role="status" className="mb-4 scroll-mt-28 shop-muted text-sm font-medium">
         {resultados.length} {resultados.length === 1 ? 'producto' : 'productos'}
         {resultados.length > 0 && ` · Mostrando ${inicio + 1}–${Math.min(inicio + PAGE_SIZE, resultados.length)}`}
       </p>
       <h2 className="sr-only">Resultados del catálogo</h2>
       {visibles.length ? (
-        <div className="store-grid">
+        <div className="store-grid catalog-results-grid">
           {visibles.map((producto) => <ProductCard key={producto.id} producto={producto} />)}
         </div>
       ) : (
@@ -222,6 +224,7 @@ export default function CatalogClient({ productos, linea, ordenGrupos }: { produ
             className="shop-page-button px-3">Siguiente</button>
         </nav>
       )}
+      </div>
     </section>
   );
 }

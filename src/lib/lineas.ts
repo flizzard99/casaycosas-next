@@ -48,6 +48,19 @@ export function normalizarBusqueda(texto: string) {
   return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 }
 
+export function claveSubcategoria(texto: string) {
+  return normalizarBusqueda(texto).replace(/\s+/g, ' ');
+}
+
+export function nombresSubcategorias(valores: string[]) {
+  const nombres = new Map<string, string>();
+  for (const valor of valores) {
+    const clave = claveSubcategoria(valor);
+    if (clave && !nombres.has(clave)) nombres.set(clave, valor.trim());
+  }
+  return [...nombres.values()].sort((a, b) => a.localeCompare(b, 'es-CL'));
+}
+
 const categorias = {
   matera: ['mate', 'matera', 'yerbas', 'bombillas', 'accesorios materos'],
   cristiana: ['libreria cristiana', 'cristiana', 'biblias', 'papeleria']

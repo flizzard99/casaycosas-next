@@ -1,7 +1,7 @@
 'use client';
 
 import AdminIcon from './AdminIcon';
-import { LINEAS, SUBCATEGORIAS_SUGERIDAS, categoriaDefinida, grupoProducto, lineaProducto } from '@/lib/lineas';
+import { LINEAS, SUBCATEGORIAS_SUGERIDAS, categoriaDefinida, claveSubcategoria, grupoProducto, lineaProducto, nombresSubcategorias } from '@/lib/lineas';
 import { nombreCategoria } from '@/lib/categorias';
 import { useEffect, useState, useRef } from 'react';
 import { prepararArchivoDiseno } from '@/lib/imagenDiseno';
@@ -14,6 +14,7 @@ import EncuadreEditor from './EncuadreEditor';
 
 type Props = {
   producto?: Producto | null;
+  productos: Producto[];
   onGuardado: () => void;
   onCancelar: () => void;
 };
@@ -47,16 +48,28 @@ function archivoValido(file: File): string | null {
   return null;
 }
 
-export default function ProductForm({ producto, onGuardado, onCancelar }: Props) {
+export default function ProductForm({ producto, productos, onGuardado, onCancelar }: Props) {
   const esEdicion = !!producto;
   const [name, setName] = useState(producto?.name || '');
   const [description, setDescription] = useState(producto?.description || '');
   const [category, setCategory] = useState(producto?.category || '');
   const [subcategoria, setSubcategoria] = useState(producto?.subcategoria || '');
+  const [nuevaSubcategoria, setNuevaSubcategoria] = useState<string | null>(null);
+  const [posicion, setPosicion] = useState(producto?.ordenCatalogo?.toString() ?? '');
   const lineaAnterior = producto && lineaProducto(producto);
   const categoriaAnterior = producto && lineaAnterior ? grupoProducto(producto, lineaAnterior) : '';
   const grupos = Object.values(LINEAS);
   const esCategoriaActual = grupos.some((linea) => linea.grupos.some((grupo) => grupo === category));
+  const categoriaCatalogo = categoriaDefinida(category)?.grupo ?? categoriaAnterior ?? category;
+  const existentes = nombresSubcategorias([
+    ...(category === producto?.category ? [producto.subcategoria] : []),
+    ...productos.filter((p) => p.category === category || grupoProducto(p, lineaProducto(p)) === categoriaCatalogo)
+      .map((p) => p.subcategoria)
+  ]);
+  const sugeridas = (SUBCATEGORIAS_SUGERIDAS[categoriaCatalogo] ?? []).filter((sugerencia) =>
+    !existentes.some((nombre) => claveSubcategoria(nombre) === claveSubcategoria(sugerencia))
+  );
+  const subcategoriaElegida = existentes.find((nombre) => claveSubcategoria(nombre) === claveSubcategoria(subcategoria)) ?? subcategoria;
   const [precioOferta, setPrecioOferta] = useState(producto?.precioOferta?.toString() ?? '');
   const [variantes, setVariantes] = useState(producto?.variantes ?? []);
   const [price, setPrice] = useState(producto?.price?.toString() || '0');
@@ -255,13 +268,19 @@ export default function ProductForm({ producto, onGuardado, onCancelar }: Props)
       setError('Espera que terminen de subir las imágenes.');
       return;
     }
+    const nombreSubcategoria = (nuevaSubcategoria ?? subcategoriaElegida).trim().replace(/\s+/g, ' ');
+    if (nuevaSubcategoria !== null && !nombreSubcategoria) {
+      setError('Escribe el nombre de la nueva subcategoría.');
+      return;
+    }
     setGuardando(true);
     try {
       const body = {
         name: name.trim(),
         description,
         category: categoriaFinal.trim(),
-        subcategoria: subcategoria.trim(),
+        subcategoria: [...existentes, ...sugeridas].find((nombre) => claveSubcategoria(nombre) === claveSubcategoria(nombreSubcategoria)) ?? nombreSubcategoria,
+        ordenCatalogo: posicion === '' ? null : Number(posicion),
         price: Number(price),
         stock: variantes.length ? 0 : Number(stock),
         precioOferta: precioOferta === '' ? null : Number(precioOferta),
@@ -316,7 +335,7 @@ export default function ProductForm({ producto, onGuardado, onCancelar }: Props)
 
         <label className="mb-3 grid gap-1 text-sm font-medium">
           Categoría
-          <select value={category} required onChange={(event) => { setCategory(event.target.value); setSubcategoria(''); }}
+          <select value={category} required onChange={(event) => { setCategory(event.target.value); setSubcategoria(''); setNuevaSubcategoria(null); }}
             className="min-h-11 rounded-lg border border-verde-noche/20 px-3">
             <option value="">Elige una categoría</option>
             {category && !esCategoriaActual && (
@@ -329,17 +348,32 @@ export default function ProductForm({ producto, onGuardado, onCancelar }: Props)
             ))}
           </select>
         </label>
-        <label className="mb-3 grid gap-1 text-sm font-medium">
-          Subcategoría <span className="font-normal text-verde-noche/65">(opcional)</span>
-          <input value={subcategoria} onChange={(event) => setSubcategoria(event.target.value)} maxLength={80}
-            list="subcategorias-producto" placeholder={category ? 'Elige una sugerencia o escribe otra' : 'Elige primero una categoría'}
-            disabled={!category || categoriaDefinida(category)?.linea === 'remate'}
-            className="min-h-11 rounded-lg border border-verde-noche/20 px-3 disabled:bg-verde-noche/5 disabled:opacity-70" />
-          <datalist id="subcategorias-producto">
-            {(SUBCATEGORIAS_SUGERIDAS[category] ?? []).map((opcion) => <option key={opcion} value={opcion} />)}
-          </datalist>
-          <span className="text-xs font-normal text-verde-noche/65">Se convertirá automáticamente en un filtro cuando tenga productos asignados.</span>
-        </label>
+        <fieldset className="mb-4 grid gap-2">
+          <label className="grid gap-1 text-sm font-medium">
+            Subcategoría (opcional)
+            <select value={subcategoriaElegida} disabled={!category}
+              onChange={(event) => { setSubcategoria(event.target.value); setNuevaSubcategoria(null); }}
+              className="min-h-11 rounded-lg border border-verde-noche/20 px-3 disabled:bg-verde-noche/5">
+              <option value="">{category ? 'Sin subcategoría' : 'Elige primero una categoría'}</option>
+              {existentes.length > 0 && <optgroup label="Ya creadas">
+                {existentes.map((opcion) => <option key={opcion} value={opcion}>{opcion}</option>)}
+              </optgroup>}
+              {sugeridas.length > 0 && <optgroup label="Sugeridas">
+                {sugeridas.map((opcion) => <option key={opcion} value={opcion}>{opcion}</option>)}
+              </optgroup>}
+            </select>
+          </label>
+          {category && <button type="button" aria-expanded={nuevaSubcategoria !== null}
+            onClick={() => setNuevaSubcategoria(nuevaSubcategoria === null ? '' : null)}
+            className="min-h-10 justify-self-start text-sm font-semibold underline underline-offset-4">
+            {nuevaSubcategoria === null ? 'Nueva subcategoría' : 'Cancelar nueva subcategoría'}
+          </button>}
+          {nuevaSubcategoria !== null && <label className="grid gap-1 text-sm">
+            Nombre de la nueva subcategoría
+            <input value={nuevaSubcategoria} onChange={(event) => setNuevaSubcategoria(event.target.value)} maxLength={80} required
+              className="min-h-11 rounded-lg border border-verde-noche/20 px-3" />
+          </label>}
+        </fieldset>
         {categoriaDefinida(category)?.linea === 'remate' && category !== producto?.category && (
           <p className="mb-3 text-xs text-verde-noche/75">Esta categoría asigna el producto a {LINEAS.remate.nombre} al guardar.</p>
         )}
@@ -347,16 +381,24 @@ export default function ProductForm({ producto, onGuardado, onCancelar }: Props)
         <div className="mb-3 grid grid-cols-2 gap-3">
           <label className="grid gap-1 text-sm font-medium">
             Precio normal (CLP)
-            <input type="number" min="0" step="1" required value={price} onChange={(event) => setPrice(event.target.value)}
+            <input type="text" inputMode="numeric" pattern="[0-9]+" maxLength={10} required value={price} onChange={(event) => setPrice(event.target.value)}
               className="min-h-11 min-w-0 rounded-lg border border-verde-noche/20 px-3" />
           </label>
           <label className="grid gap-1 text-sm font-medium">
             Precio oferta (CLP)
-            <input type="number" min="1" max={Math.max(1, Number(price) - 1)} step="1" value={precioOferta}
+            <input type="text" inputMode="numeric" pattern="[0-9]+" maxLength={10} value={precioOferta}
               onChange={(event) => setPrecioOferta(event.target.value)} placeholder="Sin oferta"
               className="min-h-11 min-w-0 rounded-lg border border-verde-noche/20 px-3" />
           </label>
         </div>
+
+        <label className="mb-4 grid gap-1 text-sm font-medium">
+          Posición en el catálogo
+          <input type="text" inputMode="numeric" pattern="[0-9]+" maxLength={7} value={posicion}
+            onChange={(event) => setPosicion(event.target.value)} placeholder="Automática"
+            className="min-h-11 w-full max-w-40 rounded-lg border border-verde-noche/20 px-3" />
+          <span className="text-xs font-normal text-verde-noche/75">Los números menores aparecen primero. Deja el campo vacío para usar la fecha de creación.</span>
+        </label>
 
         <fieldset className="mb-4 rounded-lg border border-verde-noche/20 p-3">
           <legend className="px-1 text-sm font-semibold">Inventario</legend>

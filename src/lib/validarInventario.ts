@@ -21,6 +21,9 @@ export function validarInventario(data: Record<string, unknown>) {
     return 'La subcategoría no puede superar 80 caracteres.';
   }
   if (typeof data.subcategoria === 'string') data.subcategoria = data.subcategoria.trim();
+  if (data.ordenCatalogo != null && (!entero(data.ordenCatalogo, 1000000) || data.ordenCatalogo === 0)) {
+    return 'La posición debe ser un entero entre 1 y 1.000.000.';
+  }
   if (data.variantes !== undefined) {
     const variantes = data.variantes;
     if (!Array.isArray(variantes) || variantes.length > 30 ||
