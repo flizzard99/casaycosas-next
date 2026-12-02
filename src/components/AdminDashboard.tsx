@@ -632,7 +632,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               {/* Grid de cards */}
               <div className="min-w-0">
               {cargando ? (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
                   {Array.from({ length: 8 }).map((_, i) => (
                     <div key={i} className="bg-white rounded-xl shadow-sm p-4 animate-pulse">
                       <div className="w-full aspect-square bg-crema rounded-lg mb-3" />
@@ -650,7 +650,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   <p className="text-xs text-verde-noche/50 mb-3">
                     {filtrados.length} de {productos.length} productos · página {paginaActual} de {totalPaginas}
                   </p>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:gap-4 2xl:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
                     {productosPagina.map((p) => {
                       const linea = lineaProducto(p);
                       const remateAutomatico = linea === 'remate' && lineaProducto({ ...p, remate: false }) === 'remate';
@@ -684,13 +684,13 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                             </div>
                             <p className="mb-2 text-xs font-medium text-verde-oscuro">{LINEAS[linea].nombre} · {grupoProducto(p, linea)}{p.subcategoria ? ` · ${p.subcategoria}` : ''}</p>
                             {p.ordenCatalogo != null && <p className="mb-2 text-xs text-verde-noche/70">Posición en catálogo: {p.ordenCatalogo}</p>}
-                            <div className="flex items-center justify-between mb-3">
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-1">
                               <PrecioProducto producto={p} className="text-sm font-semibold text-verde-oscuro" />
                               <span className={`rounded-full px-2 py-1 text-xs font-semibold ${stockColor}`}>
                                 Stock: {p.stock}{p.variantes.length > 0 && ` · ${p.variantes.length} ${p.variantes.length === 1 ? 'variante' : 'variantes'}`}
                               </span>
                             </div>
-                            <div className="flex items-center gap-1">
+                            <div className="flex flex-wrap items-center gap-1">
                               <button
                                 onClick={() => ajustarStock(p.id, -1)}
                                 disabled={p.stock <= 0 || !!ocupado || p.variantes.length > 0}

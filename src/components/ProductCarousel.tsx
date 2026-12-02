@@ -8,8 +8,11 @@ const marco = 'product-photo-square rounded-xl border shop-divider shop-image-su
 
 export default function ProductCarousel({ images, alt }: { images: string[]; alt: string }) {
   const [indice, setIndice] = useState(0);
+  const [ampliada, setAmpliada] = useState(false);
   const total = images.length;
   const touchStartX = useRef(0);
+  const deslizo = useRef(false);
+  const visor = useRef<HTMLDialogElement>(null);
 
   const anterior = useCallback(() => {
     setIndice((i) => (i - 1 + total) % total);
@@ -21,18 +24,28 @@ export default function ProductCarousel({ images, alt }: { images: string[]; alt
 
   function handleTouchStart(e: React.TouchEvent) {
     touchStartX.current = e.touches[0].clientX;
+    deslizo.current = false;
   }
 
   function handleTouchEnd(e: React.TouchEvent) {
     const delta = e.changedTouches[0].clientX - touchStartX.current;
-    if (Math.abs(delta) > 50) {
+    if (total > 1 && Math.abs(delta) > 50) {
+      deslizo.current = true;
       delta > 0 ? anterior() : siguiente();
     }
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
+    if (total <= 1 || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault();
     if (e.key === 'ArrowLeft') anterior();
-    if (e.key === 'ArrowRight') siguiente();
+    else siguiente();
+  }
+
+  function abrirVisor() {
+    if (deslizo.current || !visor.current || visor.current.open) return;
+    visor.current.showModal();
+    setAmpliada(true);
   }
 
   if (total === 0) {
@@ -45,7 +58,10 @@ export default function ProductCarousel({ images, alt }: { images: string[]; alt
 
   const { url, encuadre } = parsearEncuadre(images[indice]);
 
+  const tituloFoto = `${alt} — foto ${indice + 1}`;
+
   return (
+    <>
     <div
       className={`${marco} product-watermark`}
       onTouchStart={handleTouchStart}
@@ -56,15 +72,20 @@ export default function ProductCarousel({ images, alt }: { images: string[]; alt
       aria-label={`Galería de fotos de ${alt}`}
       aria-roledescription="carrusel"
     >
-      <Image
-        src={url}
-        alt={`${alt} — foto ${indice + 1}`}
-        fill
-        style={estilosEncuadre(encuadre)}
-        sizes="(min-width: 1024px) 500px, (min-width: 768px) 50vw, 100vw"
-        loading="eager"
-        fetchPriority={indice === 0 ? 'high' : undefined}
-      />
+      <button type="button" aria-label={`Ampliar ${tituloFoto}`} aria-haspopup="dialog"
+        onPointerDown={() => { deslizo.current = false; }} onClick={abrirVisor}
+        className="absolute inset-0 cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4">
+        <Image
+          src={url}
+          alt=""
+          fill
+          style={estilosEncuadre(encuadre)}
+          sizes="(min-width: 1024px) 500px, (min-width: 768px) 50vw, 100vw"
+          loading="eager"
+          fetchPriority={indice === 0 ? 'high' : undefined}
+        />
+        <span aria-hidden="true" className="shop-panel absolute right-2 top-2 grid size-9 place-items-center rounded-full border text-xl">⤢</span>
+      </button>
 
       {total > 1 && (
         <>
@@ -88,5 +109,28 @@ export default function ProductCarousel({ images, alt }: { images: string[]; alt
         </>
       )}
     </div>
+    <dialog ref={visor} aria-label={`Fotos ampliadas de ${alt}`} onClose={() => { deslizo.current = false; setAmpliada(false); }}
+      onKeyDown={handleKeyDown} onClick={(event) => { if (event.target === event.currentTarget) visor.current?.close(); }}
+      className="product-lightbox shop-panel fixed inset-0 m-auto h-[min(90dvh,56rem)] max-h-none w-[min(94vw,74rem)] max-w-none overflow-hidden rounded-xl border p-0">
+      <div className="flex h-full flex-col">
+        <div className="flex items-center justify-between gap-3 border-b shop-divider px-4 py-2">
+          <p className="min-w-0 truncate text-sm font-semibold">{alt}</p>
+          <button type="button" autoFocus onClick={() => visor.current?.close()} aria-label="Cerrar imagen ampliada"
+            className="shop-control grid size-10 shrink-0 place-items-center rounded-full border text-2xl">×</button>
+        </div>
+        <div className="relative min-h-0 flex-1 overflow-hidden shop-image-surface product-watermark"
+          onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+          {ampliada && <Image src={url} alt={tituloFoto} fill sizes="94vw" className="object-contain" />}
+        </div>
+        {total > 1 && (
+          <div className="flex items-center justify-center gap-4 border-t shop-divider px-4 py-2">
+            <button type="button" onClick={anterior} aria-label="Foto anterior ampliada" className="shop-control grid size-10 place-items-center rounded-full border">‹</button>
+            <p aria-live="polite" className="text-sm tabular-nums">{indice + 1} / {total}</p>
+            <button type="button" onClick={siguiente} aria-label="Foto siguiente ampliada" className="shop-control grid size-10 place-items-center rounded-full border">›</button>
+          </div>
+        )}
+      </div>
+    </dialog>
+    </>
   );
 }

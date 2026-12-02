@@ -70,8 +70,8 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
               </select>
             </div>
           )}
-          {comprable && !sinStock && <p role="status" className={ultimasUnidades ? 'mt-3 text-xs font-semibold shop-accent' : 'sr-only'}>
-            {ultimasUnidades ? 'Quedan las últimas unidades' : ''}
+          {comprable && !sinStock && <p role="status" className={ultimasUnidades ? 'mt-3 text-xs font-semibold shop-danger' : 'sr-only'}>
+            {ultimasUnidades ? 'Últimas Unidades' : ''}
           </p>}
 
           {comprable && !sinStock && maxQty > 0 && (

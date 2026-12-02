@@ -137,9 +137,8 @@ export default function CatalogClient({ productos, linea, ordenGrupos }: { produ
   const paginas = paginasVisibles(paginaActual, totalPaginas);
 
   return (
-    <section aria-label="Productos del catálogo" className="store-shell grid items-start gap-5 pb-14 pt-7 md:pb-20 lg:grid-cols-[13rem_minmax(0,1fr)] xl:gap-7">
-      <aside aria-label="Filtros del catálogo" className="shop-panel rounded-2xl border p-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+    <section aria-label="Productos del catálogo" className="store-shell grid items-start gap-5 pb-14 pt-7 md:pb-20 lg:grid-cols-[13rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] xl:gap-7">
+      <div className="shop-panel grid min-w-0 gap-3 rounded-2xl border p-4 sm:grid-cols-[2fr_1fr] lg:col-start-2 lg:row-start-1">
           <label className="grid gap-1.5 text-sm font-semibold">
             Buscar productos
             <input ref={campoBusqueda} type="search" value={filtros.busqueda} maxLength={120}
@@ -154,8 +153,9 @@ export default function CatalogClient({ productos, linea, ordenGrupos }: { produ
               {ORDENES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
-        </div>
-        <ul className="mt-4 grid grid-cols-2 gap-1 lg:grid-cols-1" aria-label="Categorías">
+      </div>
+      <aside aria-label="Filtros del catálogo" className="shop-panel rounded-2xl border p-4 lg:col-start-1 lg:row-start-1 lg:row-span-2">
+        <ul className="grid grid-cols-2 gap-1 lg:grid-cols-1" aria-label="Categorías">
           {['', ...categorias].map((grupo) => (
             <li key={grupo} className={grupo && filtros.categoria === grupo && subcategorias.length ? 'col-span-full' : undefined}>
               <button type="button" aria-pressed={filtros.categoria === grupo && !filtros.subcategoria}
@@ -191,7 +191,7 @@ export default function CatalogClient({ productos, linea, ordenGrupos }: { produ
         </div>
       </aside>
 
-      <div className="min-w-0">
+      <div className="min-w-0 lg:col-start-2 lg:row-start-2">
       <p ref={inicioResultados} role="status" className="mb-4 scroll-mt-28 shop-muted text-sm font-medium">
         {resultados.length} {resultados.length === 1 ? 'producto' : 'productos'}
         {resultados.length > 0 && ` · Mostrando ${inicio + 1}–${Math.min(inicio + PAGE_SIZE, resultados.length)}`}

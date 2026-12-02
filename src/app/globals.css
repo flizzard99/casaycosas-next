@@ -47,11 +47,11 @@ body {
 
 @media (min-width: 64rem) {
   .store-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .catalog-results-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .catalog-results-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 @media (min-width: 80rem) {
-  .catalog-results-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .catalog-results-grid { max-width: 53rem; }
 }
 
 .product-photo-square {
@@ -69,7 +69,15 @@ body {
   inset: 0;
   pointer-events: none;
   background: url('/oveja-logo.png') center / min(65%, 19rem) auto no-repeat;
-  opacity: 0.06;
+  opacity: 0.10;
+}
+
+.product-lightbox::backdrop {
+  background: rgb(12 20 16 / 78%);
+}
+
+html:has(.product-lightbox[open]) {
+  overflow: hidden;
 }
 
 .cart-dialog::backdrop {
