@@ -11,6 +11,7 @@ import { tienda } from '@/lib/config';
 import { etiquetaVariante, nombreConVariante, tipoVariantes } from '@/lib/variantes';
 
 import { esOferta, precioActual, precioComprable } from '@/lib/precios';
+import { esStockBajo } from '@/lib/stock';
 import PrecioProducto from './PrecioProducto';
 
 export default function ProductDetailClient({ linea, producto, relacionados = [] }: { linea: Linea; producto: Producto; relacionados?: Producto[] }) {
@@ -29,7 +30,7 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
   const [qty, setQty] = useState(1);
   const [agregado, setAgregado] = useState(false);
   const maxQty = variante?.stock ?? (requiereVariante ? 0 : producto.stock);
-  const ultimasUnidades = (variante?.stock ?? producto.stock) === 1;
+  const ultimasUnidades = esStockBajo(variante?.stock ?? producto.stock);
 
   return (
     <div className="store-shell py-7 sm:py-10">
