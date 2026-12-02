@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { estilosEncuadre, parsearEncuadre } from '@/lib/encuadre';
 import { useState, useRef, useCallback } from 'react';
+import ProductImagePlaceholder from './ProductImagePlaceholder';
 
 const marco = 'product-photo-square rounded-xl border shop-divider shop-image-surface';
 
@@ -68,8 +69,8 @@ export default function ProductCarousel({ productoId, images, alt }: { productoI
 
   if (total === 0) {
     return (
-      <div className={`${marco} flex items-center justify-center text-sm shop-muted`}>
-        Sin imagen
+      <div className={marco}>
+        <ProductImagePlaceholder />
       </div>
     );
   }

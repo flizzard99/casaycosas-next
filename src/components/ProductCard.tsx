@@ -12,6 +12,7 @@ import { parsearEncuadre, estilosEncuadre } from '@/lib/encuadre';
 import { precioActual, precioComprable } from '@/lib/precios';
 import { esStockBajo } from '@/lib/stock';
 import PrecioProducto from './PrecioProducto';
+import ProductImagePlaceholder from './ProductImagePlaceholder';
 
 export default function ProductCard({ producto }: { producto: Producto }) {
   const { addItem } = useCart();
@@ -43,13 +44,7 @@ export default function ProductCard({ producto }: { producto: Producto }) {
               sizes="(min-width: 1280px) 288px, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
             />
           ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-1.5 px-2 py-2 text-center sm:gap-2 sm:px-3 sm:py-3">
-              <Image src="/oveja-pintora.webp" alt="" width={480} height={480} unoptimized
-                className="min-h-0 w-[76%] flex-1 object-contain" />
-              <p className="text-balance text-xs font-semibold leading-tight shop-muted sm:text-sm">
-                Estamos creando esta imagen
-              </p>
-            </div>
+            <ProductImagePlaceholder />
           )}
           {sinStock && (
             <div className="absolute left-2 top-2 rounded-md shop-stock-badge px-2 py-1">
