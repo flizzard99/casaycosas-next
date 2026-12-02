@@ -75,6 +75,12 @@ body {
   filter: drop-shadow(0 1px 2px rgb(0 0 0 / 45%));
 }
 
+.product-watermark--card::after {
+  right: 0.25rem;
+  bottom: 0.25rem;
+  width: min(16%, 2.25rem);
+}
+
 .product-lightbox::backdrop {
   background: rgb(12 20 16 / 78%);
 }

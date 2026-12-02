@@ -32,7 +32,7 @@ export default function ProductCard({ producto }: { producto: Producto }) {
   return (
     <article className="shop-panel flex flex-col overflow-hidden rounded-xl border">
       <Link href={`/producto/${producto.id}`} prefetch={false} className="group block" tabIndex={-1} aria-hidden="true">
-        <div className={`product-photo-square shop-image-surface ${imagen ? 'product-watermark' : ''}`}>
+        <div className={`product-photo-square shop-image-surface ${imagen ? 'product-watermark product-watermark--card' : ''}`}>
           {imagen ? (
             <Image
               src={imagenLimpia}
