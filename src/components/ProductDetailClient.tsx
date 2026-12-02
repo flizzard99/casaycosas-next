@@ -39,7 +39,7 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
       </Link>
 
       <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2">
-        <ProductCarousel images={imagenes} alt={producto.name} />
+        <ProductCarousel productoId={producto.id} images={imagenes} alt={producto.name} />
 
         <div className="flex flex-col md:py-6">
           <div className="shop-accent text-sm font-semibold">{grupoProducto(producto, linea)}{producto.subcategoria ? ` · ${producto.subcategoria}` : ''}</div>

@@ -1,4 +1,5 @@
 /** @type {import('next').NextConfig} */
+const origenesImagenes = require('./src/lib/origenesImagenes.json');
 const securityHeaders = [
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -33,19 +34,10 @@ const nextConfig = {
   images: {
     formats: ['image/avif', 'image/webp'],
     minimumCacheTTL: 86400,
-    remotePatterns: [
-      { protocol: 'https', hostname: '**.supabase.co' },
-      { protocol: 'https', hostname: 'images.casaycosas.qzz.io' },
-      { protocol: 'https', hostname: 'cdn11.bigcommerce.com' },
-      { protocol: 'https', hostname: 'acdn-us.mitiendanube.com' },
-      { protocol: 'https', hostname: 'cdn.sd.com.py' },
-      { protocol: 'https', hostname: 'fimgs.net' },
-      { protocol: 'https', hostname: 'mates.cl' },
-      { protocol: 'https', hostname: 'tangofoodsusa.com' },
-      { protocol: 'https', hostname: 'www.google.com' },
-      { protocol: 'https', hostname: 'www.mundobiblia.com' },
-      { protocol: 'https', hostname: 'www.schwarzenbach.ch' }
-    ]
+    remotePatterns: origenesImagenes.map(hostname => ({ protocol: 'https', hostname }))
+  },
+  outputFileTracingIncludes: {
+    '/api/productos/*/foto-sellada/*': ['./public/*.{png,jpg,jpeg,webp,avif}']
   },
   poweredByHeader: false,
   compiler: {

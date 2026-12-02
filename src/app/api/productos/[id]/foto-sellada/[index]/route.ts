@@ -1,0 +1,30 @@
+import { getProductoById } from '@/lib/db';
+import { parsearEncuadre } from '@/lib/encuadre';
+import { generarFotoSellada } from '@/lib/fotoSellada';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+export async function GET(_: Request, { params }: { params: Promise<{ id: string; index: string }> }) {
+  const { id, index } = await params;
+  if (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647 || !/^\d$/.test(index)) return new Response(null, { status: 404 });
+
+  try {
+    const producto = await getProductoById(Number(id));
+    if (!producto?.visible || producto.id !== Number(id)) return new Response(null, { status: 404 });
+
+    const imagenes = producto.images?.length ? producto.images : [producto.image_url];
+    const imagen = imagenes[Number(index)];
+    if (!imagen) return new Response(null, { status: 404 });
+
+    const archivo = await generarFotoSellada(parsearEncuadre(imagen).url);
+    return new Response(new Uint8Array(archivo), {
+      headers: {
+        'Content-Type': 'image/webp',
+        'Cache-Control': 'public, max-age=0, s-maxage=300',
+      },
+    });
+  } catch {
+    return new Response(null, { status: 502 });
+  }
+}

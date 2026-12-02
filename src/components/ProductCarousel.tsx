@@ -6,7 +6,25 @@ import { useState, useRef, useCallback } from 'react';
 
 const marco = 'product-photo-square rounded-xl border shop-divider shop-image-surface';
 
-export default function ProductCarousel({ images, alt }: { images: string[]; alt: string }) {
+function FotoAmpliada({ src, alt }: { src: string; alt: string }) {
+  const [estado, setEstado] = useState<'cargando' | 'lista' | 'error'>('cargando');
+
+  return (
+    <>
+      {estado !== 'error' && (
+        <Image src={src} alt={alt} fill unoptimized className="object-contain"
+          onLoad={() => setEstado('lista')} onError={() => setEstado('error')} />
+      )}
+      {estado !== 'lista' && (
+        <p role="status" className="pointer-events-none absolute inset-0 grid place-items-center px-4 text-center text-sm shop-muted">
+          {estado === 'cargando' ? 'Cargando foto…' : 'No pudimos cargar la foto ampliada. Cierra el visor y vuelve a intentarlo.'}
+        </p>
+      )}
+    </>
+  );
+}
+
+export default function ProductCarousel({ productoId, images, alt }: { productoId: number; images: string[]; alt: string }) {
   const [indice, setIndice] = useState(0);
   const [ampliada, setAmpliada] = useState(false);
   const total = images.length;
@@ -118,9 +136,9 @@ export default function ProductCarousel({ images, alt }: { images: string[]; alt
           <button type="button" autoFocus onClick={() => visor.current?.close()} aria-label="Cerrar imagen ampliada"
             className="shop-control grid size-10 shrink-0 place-items-center rounded-full border text-2xl">×</button>
         </div>
-        <div className="relative min-h-0 flex-1 overflow-hidden shop-image-surface product-watermark"
+        <div className="relative min-h-0 flex-1 overflow-hidden shop-image-surface"
           onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
-          {ampliada && <Image src={url} alt={tituloFoto} fill sizes="94vw" className="object-contain" />}
+          {ampliada && <FotoAmpliada key={indice} src={`/api/productos/${productoId}/foto-sellada/${indice}`} alt={tituloFoto} />}
         </div>
         {total > 1 && (
           <div className="flex items-center justify-center gap-4 border-t shop-divider px-4 py-2">
