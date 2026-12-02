@@ -198,7 +198,7 @@ export default function CatalogClient({ productos, linea, ordenGrupos }: { produ
       </p>
       <h2 className="sr-only">Resultados del catálogo</h2>
       {visibles.length ? (
-        <div className="store-grid catalog-results-grid">
+        <div className="store-grid">
           {visibles.map((producto) => <ProductCard key={producto.id} producto={producto} />)}
         </div>
       ) : (

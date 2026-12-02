@@ -47,11 +47,6 @@ body {
 
 @media (min-width: 64rem) {
   .store-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .catalog-results-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-
-@media (min-width: 80rem) {
-  .catalog-results-grid { max-width: 53rem; }
 }
 
 .product-photo-square {
