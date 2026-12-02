@@ -9,7 +9,7 @@ import type { Producto, Variante } from '@/lib/types';
 import { etiquetaVariante } from '@/lib/variantes';
 import { adminFetch } from '@/lib/adminFetch';
 import { MAX_PRODUCT_IMAGES, MAX_UPLOAD_BYTES, MAX_UPLOAD_DIRECT_BYTES } from '@/lib/uploadLimits';
-import { parsearEncuadre, estilosEncuadre, quitarEncuadre } from '@/lib/encuadre';
+import { parsearEncuadre, estilosEncuadre } from '@/lib/encuadre';
 import EncuadreEditor from './EncuadreEditor';
 
 type Props = {
@@ -83,7 +83,6 @@ export default function ProductForm({ producto, productos, onGuardado, onCancela
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [editandoEncuadre, setEditandoEncuadre] = useState<number | null>(null);
-  const [convirtiendo, setConvirtiendo] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const vistasSubidas = useRef(new Map<string, string>());
   const subidasAbortables = useRef(new Map<string, AbortController>());
@@ -184,32 +183,16 @@ export default function ProductForm({ producto, productos, onGuardado, onCancela
     setEditandoEncuadre(null);
   }
 
-  function handleRestablecerEncuadre() {
-    if (editandoEncuadre === null) return;
-    setImagenes((prev) => prev.map((u, i) => (i === editandoEncuadre ? quitarEncuadre(u) : u)));
-    setEditandoEncuadre(null);
-  }
-
   async function handleRecortar(archivo: Blob) {
     if (editandoEncuadre === null) return;
-    setConvirtiendo(true);
-    try {
-      const res = await adminFetch('/api/upload', {
-        method: 'POST',
-        headers: { 'Content-Type': archivo.type || 'image/webp' },
-        body: archivo
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || typeof data?.url !== 'string') throw new Error(data?.error || 'Error al subir el recorte');
-      setImagenes((prev) => prev.map((u, i) => (i === editandoEncuadre ? data.url : u)));
-      setEditandoEncuadre(null);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Error al procesar el recorte';
-      setError(message);
-      throw err;
-    } finally {
-      setConvirtiendo(false);
-    }
+    const res = await adminFetch('/api/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': archivo.type || 'image/webp' },
+      body: archivo
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || typeof data?.url !== 'string') throw new Error(data?.error || 'No pudimos subir el recorte.');
+    handleGuardarEncuadre(data.url);
   }
 
   function quitarSubida(id: string) {
@@ -591,21 +574,12 @@ export default function ProductForm({ producto, productos, onGuardado, onCancela
 
       {editandoEncuadre !== null && imagenes[editandoEncuadre] && (
         <EncuadreEditor
+          key={imagenes[editandoEncuadre]}
           url={imagenes[editandoEncuadre]}
-          index={editandoEncuadre}
           onCancelar={() => setEditandoEncuadre(null)}
           onGuardarEncuadre={handleGuardarEncuadre}
           onRecortar={handleRecortar}
-          onRestablecer={handleRestablecerEncuadre}
         />
-      )}
-
-      {convirtiendo && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50">
-          <div className="bg-white px-6 py-4 rounded-lg shadow-xl text-sm text-verde-noche">
-            Procesando recorte…
-          </div>
-        </div>
       )}
     </div>
   );

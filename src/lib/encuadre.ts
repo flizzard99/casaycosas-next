@@ -6,6 +6,9 @@ export type Encuadre = {
   zoom: number;
 };
 
+type AreaVisible = { x: number; y: number; width: number; height: number };
+const ORIGEN_LOCAL = 'https://encuadre.invalid';
+
 export const ZOOM_MIN = 1;
 export const ZOOM_MAX = 2.5;
 export const PARAM_NAME = 'cyc-crop';
@@ -23,13 +26,32 @@ export function clampFocal(v: number): number {
 }
 
 export function esUrlManipulable(url: string): boolean {
-  return !!url && /^https?:\/\//i.test(url);
+  return /^(https?:\/\/|\/(?![\/\\]))/i.test(url);
+}
+
+function serializarUrl(original: string, url: URL) {
+  return original.startsWith('/') ? url.pathname + url.search + url.hash : url.toString();
+}
+
+export function encuadreDesdeArea({ x, y, width, height }: AreaVisible): Encuadre {
+  return {
+    focalX: width >= 99.999999 ? 0.5 : clampFocal(x / (100 - width)),
+    focalY: height >= 99.999999 ? 0.5 : clampFocal(y / (100 - height)),
+    zoom: clampZoom(100 / Math.max(width, height)),
+  };
+}
+
+export function areaDesdeEncuadre(e: Encuadre, ancho: number, alto: number): AreaVisible {
+  const lado = Math.min(ancho, alto) / e.zoom;
+  const width = 100 * lado / ancho;
+  const height = 100 * lado / alto;
+  return { x: (100 - width) * e.focalX, y: (100 - height) * e.focalY, width, height };
 }
 
 export function parsearEncuadre(url: string): { url: string; encuadre: Encuadre | null } {
   if (!esUrlManipulable(url)) return { url, encuadre: null };
   try {
-    const u = new URL(url);
+    const u = new URL(url, ORIGEN_LOCAL);
     const raw = u.searchParams.get(PARAM_NAME);
     if (!raw) return { url, encuadre: null };
     const m = raw.match(RE_ENCUADRE);
@@ -37,9 +59,8 @@ export function parsearEncuadre(url: string): { url: string; encuadre: Encuadre 
     const focalX = clampFocal(parseFloat(m[1]));
     const focalY = clampFocal(parseFloat(m[2]));
     const zoom = clampZoom(parseFloat(m[3]));
-    const limpia = new URL(url);
-    limpia.searchParams.delete(PARAM_NAME);
-    return { url: limpia.toString(), encuadre: { focalX, focalY, zoom } };
+    u.searchParams.delete(PARAM_NAME);
+    return { url: serializarUrl(url, u), encuadre: { focalX, focalY, zoom } };
   } catch {
     return { url, encuadre: null };
   }
@@ -47,22 +68,11 @@ export function parsearEncuadre(url: string): { url: string; encuadre: Encuadre 
 
 export function aplicarEncuadre(url: string, e: Encuadre): string {
   if (!esUrlManipulable(url)) return url;
-  const valor = `${clampFocal(e.focalX).toFixed(3)},${clampFocal(e.focalY).toFixed(3)},${clampZoom(e.zoom).toFixed(3)}`;
+  const valor = `${clampFocal(e.focalX).toFixed(6)},${clampFocal(e.focalY).toFixed(6)},${clampZoom(e.zoom).toFixed(6)}`;
   try {
-    const u = new URL(url);
+    const u = new URL(url, ORIGEN_LOCAL);
     u.searchParams.set(PARAM_NAME, valor);
-    return u.toString();
-  } catch {
-    return url;
-  }
-}
-
-export function quitarEncuadre(url: string): string {
-  if (!esUrlManipulable(url)) return url;
-  try {
-    const u = new URL(url);
-    u.searchParams.delete(PARAM_NAME);
-    return u.toString();
+    return serializarUrl(url, u);
   } catch {
     return url;
   }
@@ -70,8 +80,8 @@ export function quitarEncuadre(url: string): string {
 
 export function estilosEncuadre(e: Encuadre | null): CSSProperties {
   if (!e) return { objectFit: 'cover', objectPosition: 'center' };
-  const px = `${(e.focalX * 100).toFixed(1)}%`;
-  const py = `${(e.focalY * 100).toFixed(1)}%`;
+  const px = `${(e.focalX * 100).toFixed(4)}%`;
+  const py = `${(e.focalY * 100).toFixed(4)}%`;
   return {
     objectFit: 'cover',
     objectPosition: `${px} ${py}`,

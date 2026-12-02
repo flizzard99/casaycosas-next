@@ -1,257 +1,192 @@
 'use client';
 
-import AdminIcon from './AdminIcon';
+import { getImageProps } from 'next/image';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import Cropper, { type Area, type Point } from 'react-easy-crop';
+import AdminIcon from './AdminIcon';
 import {
-  type Encuadre,
-  parsearEncuadre,
-  aplicarEncuadre,
-  quitarEncuadre,
-  ZOOM_MIN,
-  ZOOM_MAX,
+  aplicarEncuadre, areaDesdeEncuadre, encuadreDesdeArea, esUrlManipulable,
+  parsearEncuadre, ZOOM_MIN, ZOOM_MAX
 } from '@/lib/encuadre';
 import 'react-easy-crop/react-easy-crop.css';
 
 type Props = {
   url: string;
-  index: number;
   onCancelar: () => void;
   onGuardarEncuadre: (urlNueva: string) => void;
   onRecortar: (archivo: Blob) => Promise<void>;
-  onRestablecer: () => void;
 };
 
 type Modo = 'encuadrar' | 'recortar';
+type Tamano = { ancho: number; alto: number };
 const TAM_SALIDA = 1200;
+const CENTRO = { x: 0, y: 0 };
 
-function clamp01(v: number): number {
-  return Math.min(1, Math.max(0, v));
+function cargarImagen(url: string, requiereCors = false): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const imagen = new Image();
+    if (requiereCors) imagen.crossOrigin = 'anonymous';
+    imagen.onload = () => resolve(imagen);
+    imagen.onerror = () => reject(new Error('No pudimos cargar la imagen.'));
+    imagen.src = url;
+  });
 }
 
-function urlToImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('No se pudo cargar la imagen'));
-    img.src = url;
-  });
+async function imagenParaRecortar(url: string) {
+  try {
+    return await cargarImagen(url, true);
+  } catch {
+    const { props } = getImageProps({ src: url, width: 2048, height: 2048, alt: '' });
+    return cargarImagen(props.src).catch(() => {
+      throw new Error('No pudimos acceder a la foto para generar el recorte. Puedes guardar el encuadre sin reemplazarla.');
+    });
+  }
 }
 
 function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('No se pudo preparar el recorte.')), 'image/webp', 0.9);
+    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('No pudimos generar el recorte.')), 'image/webp', 0.92);
   });
 }
 
-export default function EncuadreEditor({ url, onCancelar, onGuardarEncuadre, onRecortar, onRestablecer }: Props) {
-  const parseado = parsearEncuadre(url);
-  const urlLimpia = parseado.url;
-  const inicial = parseado.encuadre;
-
+export default function EncuadreEditor({ url, onCancelar, onGuardarEncuadre, onRecortar }: Props) {
+  const { url: original, encuadre } = parsearEncuadre(url);
   const [modo, setModo] = useState<Modo>('encuadrar');
-  const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
-  const [zoom, setZoom] = useState<number>(inicial?.zoom ?? ZOOM_MIN);
+  const [crop, setCrop] = useState<Point>(CENTRO);
+  const [zoom, setZoom] = useState(encuadre?.zoom ?? ZOOM_MIN);
   const [recortando, setRecortando] = useState(false);
   const [error, setError] = useState('');
-  const [areaPixels, setAreaPixels] = useState<Area | null>(null);
-  const [areaPercentages, setAreaPercentages] = useState<Area | null>(null);
-  const [naturalSize, setNaturalSize] = useState<{ w: number; h: number } | null>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const [errorCarga, setErrorCarga] = useState('');
+  const [tamano, setTamano] = useState<Tamano>();
+  const [listo, setListo] = useState(false);
+  const areaActual = useRef<Area>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const zoomId = 'zoom-slider';
 
   useEffect(() => {
-    dialogRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancelar();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onCancelar]);
-
-  const onCropComplete = useCallback((area: Area, areaPx: Area) => {
-    setAreaPercentages(area);
-    setAreaPixels(areaPx);
+    const dialogo = dialogRef.current;
+    dialogo?.showModal();
+    return () => dialogo?.close();
   }, []);
 
-  const onMediaLoaded = useCallback((mediaSize: { naturalWidth: number; naturalHeight: number }) => {
-    setNaturalSize({ w: mediaSize.naturalWidth, h: mediaSize.naturalHeight });
+  useEffect(() => {
+    let activo = true;
+    cargarImagen(original).then((imagen) => {
+      if (activo) setTamano({ ancho: imagen.naturalWidth, alto: imagen.naturalHeight });
+    }).catch(() => {
+      if (activo) setErrorCarga('No pudimos cargar la foto. Cierra el editor e inténtalo nuevamente.');
+    });
+    return () => { activo = false; };
+  }, [original]);
+
+  const registrarArea = useCallback((area: Area) => {
+    if (!(area.width > 0 && area.height > 0)) return;
+    areaActual.current = area;
+    setListo(true);
   }, []);
 
-  function estimarEncuadre(): Encuadre | null {
-    if (!areaPercentages || !naturalSize) return null;
-    const visibleW = areaPercentages.width / 100;
-    const visibleH = areaPercentages.height / 100;
-    const zoomX = 1 / Math.max(visibleW, 0.01);
-    const zoomY = 1 / Math.max(visibleH, 0.01);
-    const z = Math.min(Math.max(zoomX, zoomY), ZOOM_MAX);
-    const cx = (areaPercentages.x + areaPercentages.width / 2) / 100;
-    const cy = (areaPercentages.y + areaPercentages.height / 2) / 100;
-    return { focalX: clamp01(cx), focalY: clamp01(cy), zoom: z };
+  function guardarEncuadre() {
+    if (!areaActual.current || !esUrlManipulable(original)) return;
+    const ajuste = encuadreDesdeArea(areaActual.current);
+    const centrado = Math.abs(ajuste.focalX - 0.5) < 0.00001 && Math.abs(ajuste.focalY - 0.5) < 0.00001;
+    onGuardarEncuadre(centrado && ajuste.zoom < 1.00001 ? original : aplicarEncuadre(original, ajuste));
   }
 
-  async function handleGuardarEncuadre() {
-    const e = estimarEncuadre();
-    if (!e) {
-      setError('Mueve o haz zoom para definir el encuadre.');
-      return;
-    }
-    const nuevaUrl = aplicarEncuadre(urlLimpia, e);
-    onGuardarEncuadre(nuevaUrl);
+  function restablecer() {
+    setCrop(CENTRO);
+    setZoom(ZOOM_MIN);
+    setError('');
   }
 
-  function handleRestablecer() {
-    onRestablecer();
-  }
-
-  async function handleRecortar() {
-    if (!areaPixels || !naturalSize) {
-      setError('No se pudo calcular el recorte.');
-      return;
-    }
+  async function recortar() {
+    const area = areaActual.current;
+    if (!area || recortando) return;
     setRecortando(true);
     setError('');
     try {
-      const img = await urlToImage(urlLimpia);
+      const imagen = await imagenParaRecortar(original);
       const canvas = document.createElement('canvas');
-      canvas.width = TAM_SALIDA;
-      canvas.height = TAM_SALIDA;
+      canvas.width = canvas.height = TAM_SALIDA;
       const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas no disponible');
-      ctx.fillStyle = '#DAD7CD';
-      ctx.fillRect(0, 0, TAM_SALIDA, TAM_SALIDA);
-      ctx.drawImage(
-        img,
-        areaPixels.x,
-        areaPixels.y,
-        areaPixels.width,
-        areaPixels.height,
-        0,
-        0,
-        TAM_SALIDA,
-        TAM_SALIDA
-      );
+      if (!ctx) throw new Error('Este navegador no pudo preparar el recorte.');
+      ctx.drawImage(imagen,
+        imagen.naturalWidth * area.x / 100, imagen.naturalHeight * area.y / 100,
+        imagen.naturalWidth * area.width / 100, imagen.naturalHeight * area.height / 100,
+        0, 0, TAM_SALIDA, TAM_SALIDA);
       await onRecortar(await canvasToBlob(canvas));
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Error al recortar';
-      setError(message);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'No pudimos guardar el recorte.');
     } finally {
       setRecortando(false);
     }
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 px-4 py-6" onClick={onCancelar}>
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Editor de encuadre"
-        tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-lg shadow-xl w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto focus:outline-none"
-      >
-        <h2 className="font-display text-xl text-verde-noche mb-3">Encuadrar imagen</h2>
-
-        <div className="flex gap-2 mb-4 bg-crema rounded p-1">
-          <button
-            type="button"
-            onClick={() => setModo('encuadrar')}
-            className={`inline-flex flex-1 items-center justify-center gap-2 text-sm font-semibold py-2 rounded transition-colors ${
-              modo === 'encuadrar' ? 'bg-verde text-white' : 'text-verde-noche hover:bg-white'
-            }`}
-          >
-            <AdminIcon name="encuadrar" /> Encuadrar
-          </button>
-          <button
-            type="button"
-            onClick={() => setModo('recortar')}
-            className={`inline-flex flex-1 items-center justify-center gap-2 text-sm font-semibold py-2 rounded transition-colors ${
-              modo === 'recortar' ? 'bg-verde text-white' : 'text-verde-noche hover:bg-white'
-            }`}
-          >
-            <AdminIcon name="recortar" /> Recortar
-          </button>
+    <dialog ref={dialogRef} aria-labelledby="encuadre-titulo" className="m-auto max-h-[94dvh] w-[min(94vw,37rem)] max-w-none overflow-y-auto rounded-xl bg-white p-0 text-verde-noche shadow-xl backdrop:bg-black/65"
+      onCancel={(event) => { event.preventDefault(); if (!recortando) onCancelar(); }}
+      onClick={(event) => { if (event.target === event.currentTarget && !recortando) onCancelar(); }}>
+      <div className="p-4 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="encuadre-titulo" className="font-display text-xl">Encuadrar imagen</h2>
+          <span className="rounded-full bg-crema/60 px-2.5 py-1 text-xs font-semibold">Cuadrado 1:1</span>
         </div>
 
-        <div className="relative w-full aspect-square bg-crema rounded overflow-hidden mb-4">
-          <Cropper
-            image={urlLimpia}
-            crop={crop}
-            zoom={zoom}
-            aspect={1}
-            minZoom={ZOOM_MIN}
-            maxZoom={ZOOM_MAX}
-            objectFit="contain"
-            showGrid
-            onCropChange={setCrop}
-            onZoomChange={setZoom}
-            onCropComplete={onCropComplete}
-            onMediaLoaded={onMediaLoaded}
-            restrictPosition
-          />
-        </div>
-
-        <div className="flex items-center gap-3 mb-4">
-          <label htmlFor="zoom-slider" className="inline-flex items-center gap-1 whitespace-nowrap text-sm text-verde-noche"><AdminIcon name="zoom" /> Zoom</label>
-          <input
-            id="zoom-slider"
-            type="range"
-            min={ZOOM_MIN}
-            max={ZOOM_MAX}
-            step={0.01}
-            value={zoom}
-            onChange={(e) => setZoom(parseFloat(e.target.value))}
-            className="flex-1 accent-verde"
-          />
-          <span className="text-sm text-verde-noche/70 w-10 text-right">{zoom.toFixed(1)}×</span>
-        </div>
-
-        <p className="text-xs text-verde-noche/60 mb-4 leading-relaxed">
-          {modo === 'encuadrar'
-            ? 'Mueve la imagen y ajusta el zoom. Al guardar, se conserva el original y se aplica el encuadre en la tarjeta y la galería del producto.'
-            : 'Define el recorte. Se generará una nueva imagen 1200×1200 px que reemplazará la original.'}
-        </p>
-
-        {error && <p className="text-sm text-red-600 mb-3">{error}</p>}
-
-        <div className="flex flex-wrap gap-2">
-          {modo === 'encuadrar' ? (
-            <>
-              <button
-                type="button"
-                onClick={handleGuardarEncuadre}
-                className="inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 py-2.5 rounded-md bg-verde text-white text-sm font-semibold hover:bg-verde-oscuro"
-              >
-                <AdminIcon name="guardar" /> Guardar encuadre
-              </button>
-              <button
-                type="button"
-                onClick={handleRestablecer}
-                className="inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 py-2.5 rounded-md border border-verde-noche/20 text-sm font-semibold text-verde-noche hover:bg-crema"
-              >
-                <AdminIcon name="recargar" /> Restablecer
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={handleRecortar}
-              disabled={recortando}
-              className="inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 py-2.5 rounded-md bg-verde text-white text-sm font-semibold hover:bg-verde-oscuro disabled:opacity-60"
-            >
-              <AdminIcon name="recortar" /> {recortando ? 'Recortando…' : 'Recortar y reemplazar'}
+        <div role="group" aria-label="Modo de edición" className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-crema/60 p-1">
+          {(['encuadrar', 'recortar'] as const).map((opcion) => (
+            <button key={opcion} type="button" aria-pressed={modo === opcion} disabled={recortando}
+              onClick={() => { setModo(opcion); setError(''); }}
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-2 text-sm font-semibold hover:bg-white aria-pressed:bg-verde-oscuro aria-pressed:text-white">
+              <AdminIcon name={opcion} /> {opcion === 'encuadrar' ? 'Encuadrar' : 'Recortar'}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onCancelar}
-            className="inline-flex min-w-[140px] flex-1 items-center justify-center gap-2 py-2.5 rounded-md border border-verde-noche/20 text-sm font-semibold text-verde-noche hover:bg-crema"
-          >
+          ))}
+        </div>
+
+        <div className="relative mx-auto mb-4 aspect-square w-[min(100%,56dvh)] overflow-hidden rounded-lg bg-crema"
+          inert={recortando}>
+          {errorCarga ? <p role="alert" className="grid h-full place-items-center px-6 text-center text-sm text-red-800">{errorCarga}</p>
+            : tamano ? (
+              <Cropper image={original} crop={crop} zoom={zoom} aspect={1} minZoom={ZOOM_MIN} maxZoom={ZOOM_MAX}
+                objectFit={tamano.ancho < tamano.alto ? 'horizontal-cover' : 'vertical-cover'}
+                initialCroppedAreaPercentages={encuadre ? areaDesdeEncuadre(encuadre, tamano.ancho, tamano.alto) : undefined}
+                onCropChange={setCrop} onZoomChange={setZoom} onCropAreaChange={registrarArea} restrictPosition showGrid disableAutomaticStylesInjection
+                mediaProps={{ alt: 'Vista previa del encuadre' }} />
+            ) : <p role="status" className="grid h-full place-items-center text-sm">Cargando foto…</p>}
+        </div>
+
+        <div className="mb-3 flex items-center gap-3">
+          <label htmlFor={zoomId} className="inline-flex shrink-0 items-center gap-1 text-sm"><AdminIcon name="zoom" /> Zoom</label>
+          <input id={zoomId} type="range" min={ZOOM_MIN} max={ZOOM_MAX} step={0.01} value={zoom} disabled={!listo || recortando}
+            onChange={(event) => setZoom(Number(event.target.value))} className="min-w-0 flex-1 accent-verde" />
+          <output htmlFor={zoomId} className="w-12 text-right text-sm tabular-nums">{zoom.toFixed(2)}×</output>
+        </div>
+
+        <p className="mb-4 text-sm leading-relaxed text-verde-noche/75">
+          {modo === 'encuadrar'
+            ? 'Arrastra la foto para moverla. El área dentro de la cuadrícula es la que verán los clientes. El archivo original se conserva.'
+            : 'El área seleccionada se guardará como una nueva foto de 1200 × 1200 px. El cambio se aplica al guardar el producto.'}
+        </p>
+        {error && <p role="alert" className="mb-3 text-sm text-red-800">{error}</p>}
+        {!esUrlManipulable(original) && modo === 'encuadrar' && (
+          <p role="status" className="mb-3 text-sm text-verde-noche/75">Para guardar un encuadre, esta foto debe tener una dirección web o ser un archivo de la tienda.</p>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={modo === 'encuadrar' ? guardarEncuadre : recortar}
+            disabled={!listo || recortando || Boolean(errorCarga) || (modo === 'encuadrar' && !esUrlManipulable(original))}
+            className="inline-flex min-h-11 min-w-40 flex-1 items-center justify-center gap-2 rounded-lg bg-verde-oscuro px-3 text-sm font-semibold text-white disabled:opacity-50">
+            <AdminIcon name={modo === 'encuadrar' ? 'guardar' : 'recortar'} />
+            {modo === 'encuadrar' ? 'Guardar encuadre' : recortando ? 'Guardando recorte…' : 'Recortar y reemplazar'}
+          </button>
+          <button type="button" onClick={restablecer} disabled={!listo || recortando}
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-verde-noche/20 px-3 text-sm font-semibold hover:bg-crema/60 disabled:opacity-50">
+            <AdminIcon name="recargar" /> Restablecer
+          </button>
+          <button type="button" onClick={onCancelar} disabled={recortando}
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-verde-noche/20 px-3 text-sm font-semibold hover:bg-crema/60 disabled:opacity-50">
             <AdminIcon name="cerrar" /> Cancelar
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
