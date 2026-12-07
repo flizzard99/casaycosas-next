@@ -7,6 +7,7 @@ export type Producto = {
   name: string;
   description: string;
   category: string;
+  lineaCategoria?: Linea;
   subcategoria: string;
   ordenCatalogo?: number | null;
   image_url: string;
@@ -27,6 +28,7 @@ export type ProductoInput = {
   name: string;
   description?: string;
   category: string;
+  lineaCategoria?: Linea;
   subcategoria?: string;
   ordenCatalogo?: number | null;
   image_url?: string;

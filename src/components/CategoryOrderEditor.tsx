@@ -3,7 +3,7 @@
 import AdminIcon from './AdminIcon';
 import { useState } from 'react';
 import { adminFetch } from '@/lib/adminFetch';
-import { grupoProducto, LINEAS, lineaProducto, nombresSubcategorias, type Linea } from '@/lib/lineas';
+import { categoriasDeLinea, claveSubcategoria, grupoProducto, LINEAS, lineaProducto, nombresSubcategorias, type Linea } from '@/lib/lineas';
 import type { Config, OrdenSubcategorias, Producto } from '@/lib/types';
 
 function OrderListEditor({
@@ -130,8 +130,9 @@ export default function CategoryOrderEditor({
 }) {
   const [linea, setLinea] = useState<Linea>('matera');
   const [grupo, setGrupo] = useState<string>(LINEAS.matera.grupos[0]);
+  const categorias = categoriasDeLinea(linea, productos);
   const nombres = nombresSubcategorias(
-    productos.filter(producto => lineaProducto(producto) === linea && grupoProducto(producto, linea) === grupo)
+    productos.filter(producto => lineaProducto(producto) === linea && claveSubcategoria(grupoProducto(producto, linea)) === claveSubcategoria(grupo))
       .map(producto => producto.subcategoria),
     ordenSubcategorias[linea]?.[grupo]
   );
@@ -151,12 +152,12 @@ export default function CategoryOrderEditor({
         </label>
         <label className="grid min-w-0 gap-1.5 px-4 text-sm font-semibold sm:px-5">Categoría para ordenar subcategorías
           <select value={grupo} onChange={event => setGrupo(event.target.value)} className={claseSelector}>
-            {LINEAS[linea].grupos.map(nombre => <option key={nombre}>{nombre}</option>)}
+            {categorias.map(nombre => <option key={nombre}>{nombre}</option>)}
           </select>
         </label>
       </div>
       <div className="grid gap-4 lg:grid-cols-2 lg:gap-5">
-        <OrderListEditor key={`categorias-${linea}`} linea={linea} categorias={LINEAS[linea].grupos}
+        <OrderListEditor key={`categorias-${linea}`} linea={linea} categorias={categorias}
           ordenInicial={ordenCategorias?.[linea] ?? ordenAnterior} onGuardado={orden => onGuardarCategorias(linea, orden)} />
         <OrderListEditor key={`subcategorias-${linea}:${grupo}`} linea={linea} grupo={grupo} categorias={nombres} ordenInicial={nombres}
           onGuardado={orden => onGuardarSubcategorias(linea, grupo, orden)} />

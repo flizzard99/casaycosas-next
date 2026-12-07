@@ -1,7 +1,7 @@
 'use client';
 
 import AdminIcon from './AdminIcon';
-import { LINEAS, claveSubcategoria, grupoProducto, lineaProducto, nombresSubcategorias, normalizarBusqueda, type Linea } from '@/lib/lineas';
+import { categoriasDeLinea, LINEAS, claveSubcategoria, grupoProducto, lineaProducto, nombresSubcategorias, normalizarBusqueda, type Linea } from '@/lib/lineas';
 import { compararOrdenCatalogo, compararRecientes } from '@/lib/ordenCatalogo';
 import { destacadosDeLinea, TITULO_DESTACADOS } from '@/lib/destacados';
 import { precioActual } from '@/lib/precios';
@@ -23,7 +23,6 @@ import IntegracionesPanel from './IntegracionesPanel';
 import HoldToConfirm from './HoldToConfirm';
 
 const formatoCLP = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
-const GRUPOS_PUBLICOS = Object.values(LINEAS).flatMap(({ grupos }) => [...grupos]);
 const FEATURED_DEFAULT: Pick<Config, 'featured' | 'featuredByLine'> = {
   featured: { productIds: [], title: TITULO_DESTACADOS }, featuredByLine: {}
 };
@@ -284,19 +283,19 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
 
   const publicables = useMemo(() => productos.filter((producto) => producto.visible && lineaProducto(producto) === lineaDestacados), [productos, lineaDestacados]);
   const destacados = destacadosDeLinea(featured, lineaDestacados, publicables);
-  const categorias = GRUPOS_PUBLICOS;
+  const totalCategorias = (Object.keys(LINEAS) as Linea[]).reduce((total, linea) => total + categoriasDeLinea(linea, productos).length, 0);
 
   const kpis = useMemo(() => {
     const enStock = productos.filter((p) => p.stock > 0).length;
     const agotados = productos.filter((p) => p.stock <= 0).length;
-    return { total: productos.length, enStock, agotados, categorias: categorias.length };
-  }, [productos, categorias]);
+    return { total: productos.length, enStock, agotados, categorias: totalCategorias };
+  }, [productos, totalCategorias]);
 
   const subcategoriasFiltro = useMemo(() => {
     const { linea, grupo } = categoriaFiltro;
     if (!linea) return [];
     return nombresSubcategorias(productos
-      .filter((p) => lineaProducto(p) === linea && grupoProducto(p, linea) === grupo)
+      .filter((p) => lineaProducto(p) === linea && claveSubcategoria(grupoProducto(p, linea)) === claveSubcategoria(grupo))
       .map((p) => p.subcategoria), ordenSubcategorias[linea]?.[grupo]);
   }, [productos, categoriaFiltro, ordenSubcategorias]);
 
@@ -306,7 +305,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
       const linea = lineaProducto(p);
       const grupo = grupoProducto(p, linea);
       const porCategoria = (!categoriaFiltro.linea || linea === categoriaFiltro.linea) &&
-        (!categoriaFiltro.grupo || grupo === categoriaFiltro.grupo) &&
+        (!categoriaFiltro.grupo || claveSubcategoria(grupo) === claveSubcategoria(categoriaFiltro.grupo)) &&
         (!categoriaFiltro.subcategoria || claveSubcategoria(p.subcategoria) === claveSubcategoria(categoriaFiltro.subcategoria));
       const porTexto = !term || normalizarBusqueda(`${p.name} ${p.category} ${grupo} ${p.subcategoria}`).includes(term);
       const porEstado =
@@ -642,7 +641,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                         <button type="button" className={claseFiltro} aria-pressed={categoriaFiltro.linea === linea && !categoriaFiltro.grupo}
                           onClick={() => { setCategoriaFiltro({ linea, grupo: '', subcategoria: '' }); setPagina(1); }}>{LINEAS[linea].nombre}</button>
                         {categoriaFiltro.linea === linea && <ul className="ml-2 border-l border-verde-noche/15 pl-2" aria-label={`Categorías de ${LINEAS[linea].nombre}`}>
-                          {LINEAS[linea].grupos.map((grupo) => (
+                          {categoriasDeLinea(linea, productos).map((grupo) => (
                             <li key={grupo}>
                               <button type="button" className={claseFiltro} aria-pressed={categoriaFiltro.grupo === grupo && !categoriaFiltro.subcategoria}
                                 onClick={() => { setCategoriaFiltro({ linea, grupo, subcategoria: '' }); setPagina(1); }}>{grupo}</button>

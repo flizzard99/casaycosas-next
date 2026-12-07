@@ -3,11 +3,11 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { getConfig, getFeaturedProducts, saveConfig } from '@/lib/db';
+import { getConfig, getFeaturedProducts, getProductosAdmin, saveConfig } from '@/lib/db';
 import { verifySessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
-import { claveSubcategoria, LINEAS, lineaProducto, type Linea } from '@/lib/lineas';
+import { categoriasDeLinea, claveSubcategoria, LINEAS, lineaProducto, type Linea } from '@/lib/lineas';
 import { MAX_DESTACADOS, TITULO_DESTACADOS } from '@/lib/destacados';
 import { revalidarCatalogo } from '@/lib/revalidarCatalogo';
 
@@ -35,6 +35,7 @@ export async function PUT(req: NextRequest) {
     }
 
     const cambios: Parameters<typeof saveConfig>[0] = {};
+    const productos = body.categorias !== undefined || body.subcategorias !== undefined ? await getProductosAdmin() : [];
     if (body.categoryOrder !== undefined) {
       if (!Array.isArray(body.categoryOrder) || body.categoryOrder.some((grupo: unknown) => typeof grupo !== 'string')) {
         return NextResponse.json({ error: 'Orden de categorías inválido.' }, { status: 400 });
@@ -43,9 +44,10 @@ export async function PUT(req: NextRequest) {
     }
     if (body.categorias !== undefined) {
       const { linea, orden } = body.categorias ?? {};
-      if (typeof linea !== 'string' || !Object.hasOwn(LINEAS, linea) || !Array.isArray(orden) ||
-        orden.some((grupo: unknown) => !LINEAS[linea as Linea].grupos.some(opcion => opcion === grupo)) ||
-        new Set(orden).size !== orden.length) {
+      const disponibles = typeof linea === 'string' && Object.hasOwn(LINEAS, linea)
+        ? new Set(categoriasDeLinea(linea as Linea, productos).map(claveSubcategoria)) : null;
+      if (!disponibles || !Array.isArray(orden) ||
+        orden.some((grupo: unknown) => typeof grupo !== 'string' || !disponibles.delete(claveSubcategoria(grupo)))) {
         return NextResponse.json({ error: 'Orden de categorías inválido para esta sección.' }, { status: 400 });
       }
       cambios.categorias = { linea: linea as Linea, orden };
@@ -53,7 +55,7 @@ export async function PUT(req: NextRequest) {
     if (body.subcategorias !== undefined) {
       const { linea, grupo, orden } = body.subcategorias ?? {};
       if (typeof linea !== 'string' || !Object.hasOwn(LINEAS, linea) ||
-        !LINEAS[linea as Linea].grupos.some(opcion => opcion === grupo) ||
+        !categoriasDeLinea(linea as Linea, productos).includes(grupo) ||
         !Array.isArray(orden) || orden.some((nombre: unknown) =>
           typeof nombre !== 'string' || !claveSubcategoria(nombre) || nombre.trim().length > 80) ||
         new Set(orden.map(claveSubcategoria)).size !== orden.length) {

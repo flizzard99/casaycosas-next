@@ -31,7 +31,7 @@ export const LINEAS = {
 } as const;
 
 export type Linea = keyof typeof LINEAS;
-type ProductoDeLinea = Pick<Producto, 'category' | 'name'> & Partial<Pick<Producto, 'remate'>>;
+type ProductoDeLinea = Pick<Producto, 'category' | 'name'> & Partial<Pick<Producto, 'remate' | 'lineaCategoria'>>;
 
 export const SUBCATEGORIAS_SUGERIDAS: Record<string, readonly string[]> = {
   'Yerbas Mate': ['Tradicionales', 'Premium', 'Suaves', 'Compuestas', 'Saborizadas'],
@@ -88,6 +88,7 @@ export function categoriaDefinida(categoria: string) {
 
 export function lineaProducto(producto: ProductoDeLinea): Linea {
   if (producto.remate) return 'remate';
+  if (producto.lineaCategoria) return producto.lineaCategoria;
   const definida = categoriaDefinida(producto.category);
   if (definida && definida.linea !== 'remate') return definida.linea;
   const categoria = normalizarBusqueda(producto.category);
@@ -102,6 +103,7 @@ export function lineaProducto(producto: ProductoDeLinea): Linea {
 }
 
 export function grupoProducto(producto: ProductoDeLinea, linea: Linea) {
+  if (producto.lineaCategoria === linea) return producto.category;
   const definida = categoriaDefinida(producto.category);
   if (definida?.linea === linea) return definida.grupo;
   const nombre = normalizarBusqueda(producto.name);
@@ -121,4 +123,11 @@ export function grupoProducto(producto: ProductoDeLinea, linea: Linea) {
   if (/^biblias?\b/.test(nombre) && /\bpersonalizad[ao]s?\b/.test(nombre)) return 'Biblias Personalizadas';
   if (!papeleria.test(nombre) && /^biblias?\b/.test(nombre)) return 'Biblias';
   return 'Papelería y Accesorios';
+}
+
+export function categoriasDeLinea(linea: Linea, productos: readonly ProductoDeLinea[]) {
+  const base = LINEAS[linea].grupos;
+  const existentes = new Set(base.map(claveSubcategoria));
+  const personalizadas = productos.filter(p => p.lineaCategoria === linea && !existentes.has(claveSubcategoria(p.category)));
+  return [...base, ...nombresSubcategorias(personalizadas.map(p => p.category))];
 }

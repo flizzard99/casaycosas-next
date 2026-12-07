@@ -1,6 +1,6 @@
 'use client';
 
-import { claveSubcategoria, grupoProducto, LINEAS, nombresSubcategorias, normalizarBusqueda, type Linea } from '@/lib/lineas';
+import { categoriasDeLinea, claveSubcategoria, grupoProducto, nombresSubcategorias, normalizarBusqueda, type Linea } from '@/lib/lineas';
 import { compararOrdenCatalogo, compararRecientes } from '@/lib/ordenCatalogo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { esOferta, precioActual } from '@/lib/precios';
@@ -48,17 +48,30 @@ export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubc
   ordenGrupos: string[];
   ordenSubcategorias?: Record<string, string[]>;
 }) {
-  const indice = useMemo(() => productos.map((producto) => ({
-    producto,
-    grupo: grupoProducto(producto, linea),
-    oferta: linea !== 'remate' && esOferta(producto),
-    texto: normalizarBusqueda(`${producto.name} ${producto.category} ${producto.subcategoria} ${producto.description || ''}`)
-  })), [productos, linea]);
   const categorias = useMemo(() => {
-    const grupos = new Set<string>(LINEAS[linea].grupos);
-    const ordenadas = [...ordenGrupos.filter((grupo) => grupos.delete(grupo)), ...grupos];
+    const grupos = new Map(categoriasDeLinea(linea, productos).map(grupo => [claveSubcategoria(grupo), grupo]));
+    const ordenadas: string[] = [];
+    for (const grupo of ordenGrupos) {
+      const clave = claveSubcategoria(grupo);
+      const nombre = grupos.get(clave);
+      if (nombre) ordenadas.push(nombre);
+      grupos.delete(clave);
+    }
+    ordenadas.push(...grupos.values());
     return linea === 'remate' ? ordenadas : [CATEGORIA_OFERTAS, ...ordenadas];
-  }, [linea, ordenGrupos]);
+  }, [linea, ordenGrupos, productos]);
+  const indice = useMemo(() => {
+    const porClave = new Map(categorias.map(grupo => [claveSubcategoria(grupo), grupo]));
+    return productos.map(producto => {
+      const grupo = grupoProducto(producto, linea);
+      return {
+        producto,
+        grupo: porClave.get(claveSubcategoria(grupo)) ?? grupo,
+        oferta: linea !== 'remate' && esOferta(producto),
+        texto: normalizarBusqueda(`${producto.name} ${producto.category} ${producto.subcategoria} ${producto.description || ''}`)
+      };
+    });
+  }, [productos, linea, categorias]);
   const [filtros, setFiltros] = useState(INICIALES);
   const campoBusqueda = useRef<HTMLInputElement>(null);
   const inicioResultados = useRef<HTMLParagraphElement>(null);
@@ -67,7 +80,7 @@ export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubc
     function leerFiltros() {
       const query = new URLSearchParams(window.location.search);
       const categoriaSolicitada = query.get('categoria') ?? '';
-      const categoria = categorias.includes(categoriaSolicitada) ? categoriaSolicitada : '';
+      const categoria = categorias.find(grupo => claveSubcategoria(grupo) === claveSubcategoria(categoriaSolicitada)) ?? '';
       const pagina = Number(query.get('pagina'));
       setFiltros({
         busqueda: (query.get('q') ?? '').slice(0, 120),

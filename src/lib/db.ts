@@ -77,6 +77,7 @@ async function initializeSchema() {
         ADD COLUMN IF NOT EXISTS remate BOOLEAN NOT NULL DEFAULT FALSE,
         ADD COLUMN IF NOT EXISTS precio_oferta INTEGER,
         ADD COLUMN IF NOT EXISTS subcategoria TEXT NOT NULL DEFAULT '',
+        ADD COLUMN IF NOT EXISTS linea_categoria TEXT,
         ADD COLUMN IF NOT EXISTS orden_catalogo INTEGER,
         ADD COLUMN IF NOT EXISTS variantes JSONB NOT NULL DEFAULT '[]'::jsonb,
         ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW()
@@ -95,10 +96,10 @@ async function initializeSchema() {
       CREATE OR REPLACE FUNCTION public.invalidar_revision_producto() RETURNS trigger
         LANGUAGE plpgsql SET search_path = '' AS $revision$
       BEGIN
-        IF (NEW.name, NEW.description, NEW.category, NEW.subcategoria, NEW.image_url, NEW.images,
+        IF (NEW.name, NEW.description, NEW.category, NEW.linea_categoria, NEW.subcategoria, NEW.image_url, NEW.images,
             NEW.visible, NEW.price, NEW.precio_oferta, NEW.remate, NEW.fusionado_en)
           IS DISTINCT FROM
-           (OLD.name, OLD.description, OLD.category, OLD.subcategoria, OLD.image_url, OLD.images,
+           (OLD.name, OLD.description, OLD.category, OLD.linea_categoria, OLD.subcategoria, OLD.image_url, OLD.images,
             OLD.visible, OLD.price, OLD.precio_oferta, OLD.remate, OLD.fusionado_en)
           OR (SELECT jsonb_agg(v.datos - 'stock' ORDER BY v.orden) FROM jsonb_array_elements(NEW.variantes) WITH ORDINALITY AS v(datos, orden))
             IS DISTINCT FROM
@@ -877,6 +878,7 @@ function formatProducto(row: Record<string, unknown>): Producto {
     name: row.name as string,
     description: (row.description as string) || '',
     category: row.category as string,
+    lineaCategoria: (row.linea_categoria as Linea | null) ?? undefined,
     subcategoria: (row.subcategoria as string) || '',
     ordenCatalogo: (row.orden_catalogo as number | null) ?? null,
     image_url: limpiarImageUrl(row.image_url as string) || images[0] || '',
@@ -900,7 +902,7 @@ export async function getProductosPublicos(): Promise<Producto[]> {
   const pool = getPool();
   await revisarReservasDeInventario(pool);
   const result = await pool.query(
-    `SELECT id, name, description, category, subcategoria, orden_catalogo, image_url, instagram_url, price, stock, visible, remate, precio_oferta, variantes, created_at, images[1:1] AS images
+    `SELECT id, name, description, category, linea_categoria, subcategoria, orden_catalogo, image_url, instagram_url, price, stock, visible, remate, precio_oferta, variantes, created_at, images[1:1] AS images
      FROM productos WHERE visible = TRUE AND fusionado_en IS NULL ORDER BY orden_catalogo ASC NULLS LAST, created_at DESC, id DESC`
   );
   return result.rows.map(formatProducto);
@@ -933,7 +935,7 @@ export async function getProductoById(id: number): Promise<Producto | null> {
   const pool = getPool();
   await revisarReservasDeInventario(pool);
   const result = await pool.query(
-    `SELECT id, name, description, category, subcategoria, orden_catalogo, image_url, instagram_url, price, stock, visible, remate, precio_oferta, variantes, created_at, updated_at, images[1:$2] AS images
+    `SELECT id, name, description, category, linea_categoria, subcategoria, orden_catalogo, image_url, instagram_url, price, stock, visible, remate, precio_oferta, variantes, created_at, updated_at, images[1:$2] AS images
      FROM productos WHERE id = COALESCE((SELECT fusionado_en FROM productos WHERE id = $1), $1)`,
     [id, MAX_PRODUCT_IMAGES]
   );
@@ -955,11 +957,11 @@ export async function createProducto(data: ProductoInput): Promise<Producto> {
   const variantes = data.variantes ?? [];
   const stock = variantes.length ? variantes.reduce((total, v) => total + v.stock, 0) : data.stock ?? 0;
   const result = await getPool().query(
-    `INSERT INTO productos (name, description, category, subcategoria, image_url, instagram_url, visible, price, stock, images, precio_oferta, variantes, remate, orden_catalogo)
-     VALUES ($1, $2, $3, $4, $5, $6, TRUE, $7, $8, $9, $10, $11::jsonb, $12, $13) RETURNING *`,
+    `INSERT INTO productos (name, description, category, subcategoria, image_url, instagram_url, visible, price, stock, images, precio_oferta, variantes, remate, orden_catalogo, linea_categoria)
+     VALUES ($1, $2, $3, $4, $5, $6, TRUE, $7, $8, $9, $10, $11::jsonb, $12, $13, $14) RETURNING *`,
     [data.name, data.description || '', data.category, data.subcategoria || '', data.image_url || images[0] || '', data.instagram_url || '',
       data.price ?? 0, stock, images, data.precioOferta ?? null, JSON.stringify(variantes),
-      categoriaDefinida(data.category)?.linea === 'remate', data.ordenCatalogo ?? null]
+      (data.lineaCategoria ?? categoriaDefinida(data.category)?.linea) === 'remate', data.ordenCatalogo ?? null, data.lineaCategoria ?? null]
   );
   return formatProducto(result.rows[0]);
 }
@@ -994,17 +996,19 @@ export async function updateProducto(id: number, data: ProductoInput): Promise<P
 
     const images = data.images?.length ? data.images : data.image_url ? [data.image_url] : [];
     if (images.length > Math.max(MAX_PRODUCT_IMAGES, anterior.images?.length ?? 0)) throw new LimiteFotosProducto();
-    const categoria = categoriaDefinida(data.category);
+    const lineaCategoria = data.lineaCategoria ?? (data.category === anterior.category ? anterior.linea_categoria : null);
+    const lineaAsignada = lineaCategoria ?? categoriaDefinida(data.category)?.linea;
     const stock = variantes.length ? variantes.reduce((total, v) => total + v.stock, 0) : data.stock ?? anterior.stock;
     const result = await client.query(
       `UPDATE productos SET name = $1, description = $2, category = $3, subcategoria = $4, image_url = $5, instagram_url = $6,
        price = $8, stock = $9, images = $10, precio_oferta = $11, variantes = $12::jsonb, remate = $13,
-       orden_catalogo = $14 WHERE id = $7 RETURNING *`,
+       orden_catalogo = $14, linea_categoria = $15 WHERE id = $7 RETURNING *`,
       [data.name, data.description || '', data.category, data.subcategoria ?? anterior.subcategoria ?? '',
         data.image_url || images[0] || '', data.instagram_url || '', id, data.price ?? anterior.price, stock, images,
         data.precioOferta === undefined ? anterior.precio_oferta : data.precioOferta, JSON.stringify(variantes),
-        data.category !== anterior.category && categoria ? categoria.linea === 'remate' : anterior.remate,
-        data.ordenCatalogo === undefined ? anterior.orden_catalogo : data.ordenCatalogo]
+        (data.category !== anterior.category || lineaCategoria !== anterior.linea_categoria) && lineaAsignada
+          ? lineaAsignada === 'remate' : anterior.remate,
+        data.ordenCatalogo === undefined ? anterior.orden_catalogo : data.ordenCatalogo, lineaCategoria]
     );
     await client.query('COMMIT');
     return formatProducto(result.rows[0]);
@@ -1162,7 +1166,7 @@ export async function getFeaturedProducts(productIds: number[]): Promise<Product
   await ensureSchema();
   const pool = getPool();
   const result = await pool.query(
-    `SELECT id, name, description, category, subcategoria, image_url, instagram_url, price, stock, visible, remate, precio_oferta, variantes, created_at, images[1:1] AS images
+    `SELECT id, name, description, category, linea_categoria, subcategoria, image_url, instagram_url, price, stock, visible, remate, precio_oferta, variantes, created_at, images[1:1] AS images
      FROM productos WHERE id = ANY($1) AND visible = TRUE AND fusionado_en IS NULL`,
     [ids]
   );

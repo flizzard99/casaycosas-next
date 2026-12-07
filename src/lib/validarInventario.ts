@@ -1,4 +1,4 @@
-import { normalizarBusqueda } from './lineas';
+import { categoriaDefinida, claveSubcategoria, LINEAS, normalizarBusqueda } from './lineas';
 import type { Variante } from './types';
 
 export const esVarianteId = (id: unknown): id is string =>
@@ -10,6 +10,17 @@ const entero = (valor: unknown, maximo: number): valor is number =>
 const textoOpcional = (valor: unknown) => valor === undefined || (typeof valor === 'string' && valor.trim().length <= 40);
 
 export function validarInventario(data: Record<string, unknown>) {
+  if (data.lineaCategoria !== undefined) {
+    if (typeof data.lineaCategoria !== 'string' || !Object.hasOwn(LINEAS, data.lineaCategoria) ||
+      typeof data.category !== 'string') return 'Selecciona la sección de la categoría.';
+    const nombre = data.category.trim().replace(/\s+/g, ' ');
+    if (!nombre || nombre.length > 80 || !/[\p{L}\p{N}]/u.test(nombre) || claveSubcategoria(nombre) === 'ofertas') {
+      return 'Ingresa un nombre de categoría válido, de hasta 80 caracteres. Ofertas es un filtro reservado.';
+    }
+    const registrada = categoriaDefinida(nombre);
+    if (registrada && registrada.linea !== data.lineaCategoria) return 'Esta categoría pertenece a otra sección.';
+    data.category = registrada?.grupo ?? nombre;
+  }
   const precio = data.price ?? 0;
   const oferta = data.precioOferta;
   if (!entero(precio, 2147483647)) return 'El precio normal debe ser un entero válido en CLP.';
