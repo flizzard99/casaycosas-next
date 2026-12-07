@@ -52,13 +52,20 @@ export function claveSubcategoria(texto: string) {
   return normalizarBusqueda(texto).replace(/\s+/g, ' ');
 }
 
-export function nombresSubcategorias(valores: string[]) {
+export function nombresSubcategorias(valores: string[], orden: readonly string[] = []) {
   const nombres = new Map<string, string>();
   for (const valor of valores) {
     const clave = claveSubcategoria(valor);
     if (clave && !nombres.has(clave)) nombres.set(clave, valor.trim());
   }
-  return [...nombres.values()].sort((a, b) => a.localeCompare(b, 'es-CL'));
+  const preferidas: string[] = [];
+  for (const valor of orden) {
+    const clave = claveSubcategoria(valor);
+    const nombre = nombres.get(clave);
+    if (nombre) preferidas.push(nombre);
+    nombres.delete(clave);
+  }
+  return [...preferidas, ...[...nombres.values()].sort((a, b) => a.localeCompare(b, 'es-CL'))];
 }
 
 const categorias = {

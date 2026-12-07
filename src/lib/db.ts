@@ -1079,11 +1079,12 @@ export async function eliminarImagen(id: number, index: number): Promise<Product
 
 export async function getConfig(): Promise<Config> {
   await ensureSchema();
-  const { rows } = await getPool().query("SELECT key, value FROM config WHERE key IN ('category_order', 'featured', 'featured_by_line', 'diseno')");
+  const { rows } = await getPool().query("SELECT key, value FROM config WHERE key IN ('category_order', 'subcategory_order', 'featured', 'featured_by_line', 'diseno')");
   const config = Object.fromEntries(rows.map(({ key, value }) => [key, value]));
   const featured = config.featured;
   return {
     categoryOrder: config.category_order ?? [],
+    ordenSubcategorias: config.subcategory_order ?? {},
     diseno: config.diseno ?? {},
     featured: {
       productIds: Array.isArray(featured?.productIds) ? [...new Set<number>(featured.productIds)].slice(0, MAX_DESTACADOS) : [],
@@ -1102,7 +1103,11 @@ export async function saveDisenoSeccion(linea: Linea, diseno: DisenoSeccion) {
   );
 }
 
-export async function saveConfig(cambios: { categoryOrder?: string[]; destacados?: { linea: Linea; config: FeaturedConfig } }): Promise<void> {
+export async function saveConfig(cambios: {
+  categoryOrder?: string[];
+  subcategorias?: { linea: Linea; grupo: string; orden: string[] };
+  destacados?: { linea: Linea; config: FeaturedConfig };
+}): Promise<void> {
   await ensureSchema();
   const pool = getPool();
   const client = await pool.connect();
@@ -1113,6 +1118,15 @@ export async function saveConfig(cambios: { categoryOrder?: string[]; destacados
         `INSERT INTO config (key, value) VALUES ('category_order', $1::jsonb)
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
         [JSON.stringify(cambios.categoryOrder)]
+      );
+    }
+    if (cambios.subcategorias) {
+      const { linea, grupo, orden } = cambios.subcategorias;
+      await client.query(
+        `INSERT INTO config (key, value) VALUES ('subcategory_order', jsonb_build_object($1::text, jsonb_build_object($2::text, $3::jsonb)))
+         ON CONFLICT (key) DO UPDATE SET value = jsonb_set(config.value, ARRAY[$1::text],
+           COALESCE(config.value -> $1::text, '{}'::jsonb) || jsonb_build_object($2::text, $3::jsonb))`,
+        [linea, grupo, JSON.stringify(orden)]
       );
     }
     if (cambios.destacados) {

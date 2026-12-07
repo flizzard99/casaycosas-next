@@ -45,9 +45,11 @@ export type FeaturedConfig = {
 };
 
 export type DisenoSeccion = { imagen?: string; fondo?: string; titulo?: string; descripcion?: string };
+export type OrdenSubcategorias = Partial<Record<Linea, Record<string, string[]>>>;
 
 export type Config = {
   categoryOrder: string[];
+  ordenSubcategorias?: OrdenSubcategorias;
   featured: FeaturedConfig;
   featuredByLine: Partial<Record<Linea, FeaturedConfig>>;
   diseno: Partial<Record<Linea, DisenoSeccion>>;

@@ -7,7 +7,7 @@ import { getConfig, getFeaturedProducts, saveConfig } from '@/lib/db';
 import { verifySessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
-import { LINEAS, lineaProducto, type Linea } from '@/lib/lineas';
+import { claveSubcategoria, LINEAS, lineaProducto, type Linea } from '@/lib/lineas';
 import { MAX_DESTACADOS, TITULO_DESTACADOS } from '@/lib/destacados';
 import { revalidarCatalogo } from '@/lib/revalidarCatalogo';
 
@@ -41,6 +41,17 @@ export async function PUT(req: NextRequest) {
       }
       cambios.categoryOrder = body.categoryOrder;
     }
+    if (body.subcategorias !== undefined) {
+      const { linea, grupo, orden } = body.subcategorias ?? {};
+      if (typeof linea !== 'string' || !Object.hasOwn(LINEAS, linea) ||
+        !LINEAS[linea as Linea].grupos.some(opcion => opcion === grupo) ||
+        !Array.isArray(orden) || orden.some((nombre: unknown) =>
+          typeof nombre !== 'string' || !claveSubcategoria(nombre) || nombre.trim().length > 80) ||
+        new Set(orden.map(claveSubcategoria)).size !== orden.length) {
+        return NextResponse.json({ error: 'Orden de subcategorías inválido.' }, { status: 400 });
+      }
+      cambios.subcategorias = { linea: linea as Linea, grupo, orden: orden.map((nombre: string) => nombre.trim()) };
+    }
     if (body.featured !== undefined) {
       const { linea, productIds, title } = body.featured ?? {};
       if (typeof linea !== 'string' || !Object.hasOwn(LINEAS, linea)) {
@@ -60,12 +71,15 @@ export async function PUT(req: NextRequest) {
       };
     }
 
-    if (!cambios.categoryOrder && !cambios.destacados) {
+    if (!cambios.categoryOrder && !cambios.subcategorias && !cambios.destacados) {
       return NextResponse.json({ error: 'No hay cambios de configuración para guardar.' }, { status: 400 });
     }
     await saveConfig(cambios);
     if (cambios.categoryOrder) revalidarCatalogo();
-    else if (cambios.destacados) revalidatePath(LINEAS[cambios.destacados.linea].href);
+    else {
+      const lineas = new Set([cambios.destacados?.linea, cambios.subcategorias?.linea]);
+      for (const linea of lineas) if (linea) revalidatePath(LINEAS[linea].href);
+    }
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
     console.error('[API Error] config PUT:', e);

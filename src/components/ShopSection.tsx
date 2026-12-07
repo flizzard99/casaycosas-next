@@ -48,7 +48,8 @@ export default async function ShopSection({ linea }: { linea: Linea }) {
             <h2 className="shop-display text-3xl sm:text-4xl">Productos de la sección</h2>
           </div>
           {listado.status === 'fulfilled' ? (
-            <CatalogClient productos={productos} linea={linea} ordenGrupos={config?.categoryOrder ?? []} />
+            <CatalogClient productos={productos} linea={linea} ordenGrupos={config?.categoryOrder ?? []}
+              ordenSubcategorias={config?.ordenSubcategorias?.[linea]} />
           ) : (
             <p role="status" className="store-shell py-8">El catálogo está temporalmente fuera de servicio. Vuelve a intentarlo en unos minutos.</p>
           )}

@@ -42,7 +42,12 @@ function paginasVisibles(actual: number, total: number) {
   return [...paginas].filter((pagina) => pagina >= 1 && pagina <= total).sort((a, b) => a - b);
 }
 
-export default function CatalogClient({ productos, linea, ordenGrupos }: { productos: Producto[]; linea: Linea; ordenGrupos: string[] }) {
+export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubcategorias }: {
+  productos: Producto[];
+  linea: Linea;
+  ordenGrupos: string[];
+  ordenSubcategorias?: Record<string, string[]>;
+}) {
   const indice = useMemo(() => productos.map((producto) => ({
     producto,
     grupo: grupoProducto(producto, linea),
@@ -101,8 +106,8 @@ export default function CatalogClient({ productos, linea, ordenGrupos }: { produ
     if (!filtros.categoria || filtros.categoria === CATEGORIA_OFERTAS) return [];
     return nombresSubcategorias(indice
       .filter(({ grupo, producto }) => grupo === filtros.categoria && producto.subcategoria)
-      .map(({ producto }) => producto.subcategoria));
-  }, [indice, filtros.categoria]);
+      .map(({ producto }) => producto.subcategoria), ordenSubcategorias?.[filtros.categoria]);
+  }, [indice, filtros.categoria, ordenSubcategorias]);
 
   const resultados = useMemo(() => {
     const palabras = normalizarBusqueda(filtros.busqueda).trim().split(/\s+/).filter(Boolean);

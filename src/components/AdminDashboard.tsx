@@ -11,10 +11,10 @@ import Image from 'next/image';
 import ProductForm from './ProductForm';
 import DisenoEditor from './DisenoEditor';
 import PrecioProducto from './PrecioProducto';
-import CategoryOrderEditor from './CategoryOrderEditor';
+import CategoryOrderEditor, { SubcategoryOrderEditor } from './CategoryOrderEditor';
 import FeaturedEditor from './FeaturedEditor';
 import TransferenciaEditor from './TransferenciaEditor';
-import type { Producto, FeaturedConfig, Config } from '@/lib/types';
+import type { Producto, FeaturedConfig, Config, OrdenSubcategorias } from '@/lib/types';
 import { adminFetch } from '@/lib/adminFetch';
 import { parsearEncuadre, estilosEncuadre } from '@/lib/encuadre';
 import type { NotificacionPedidoAdmin, Pedido } from '@/lib/db';
@@ -70,6 +70,7 @@ const claseFiltro = 'min-h-10 w-full rounded-lg px-2 text-left text-sm hover:bg-
 export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [productos, setProductos] = useState<Producto[]>([]);
   const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
+  const [ordenSubcategorias, setOrdenSubcategorias] = useState<OrdenSubcategorias>({});
   const [diseno, setDiseno] = useState<Config['diseno']>({});
   const [featured, setFeatured] = useState(FEATURED_DEFAULT);
   const [lineaDestacados, setLineaDestacados] = useState<Linea>('matera');
@@ -138,6 +139,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
         const [lista, config] = await Promise.all([resProductos.json(), resConfig.json()]);
         setProductos(lista);
         setCategoryOrder(config.categoryOrder || []);
+        setOrdenSubcategorias(config.ordenSubcategorias ?? {});
         setFeatured({ featured: config.featured ?? FEATURED_DEFAULT.featured, featuredByLine: config.featuredByLine ?? {} });
         setDiseno(config.diseno ?? {});
       })
@@ -288,9 +290,13 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     return { total: productos.length, enStock, agotados, categorias: categorias.length };
   }, [productos, categorias]);
 
-  const subcategoriasFiltro = useMemo(() => nombresSubcategorias(productos
-    .filter((p) => categoriaFiltro.linea && lineaProducto(p) === categoriaFiltro.linea && grupoProducto(p, categoriaFiltro.linea) === categoriaFiltro.grupo)
-    .map((p) => p.subcategoria)), [productos, categoriaFiltro.linea, categoriaFiltro.grupo]);
+  const subcategoriasFiltro = useMemo(() => {
+    const { linea, grupo } = categoriaFiltro;
+    if (!linea) return [];
+    return nombresSubcategorias(productos
+      .filter((p) => lineaProducto(p) === linea && grupoProducto(p, linea) === grupo)
+      .map((p) => p.subcategoria), ordenSubcategorias[linea]?.[grupo]);
+  }, [productos, categoriaFiltro, ordenSubcategorias]);
 
   const filtrados = useMemo(() => {
     const term = normalizarBusqueda(busqueda);
@@ -1013,9 +1019,11 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               setDiseno((prev) => ({ ...prev, [linea]: actualizado }))} />
           )}
 
-          {vista === 'categorias' && !cargando && (
-            <div className="max-w-md">
+          {vista === 'categorias' && !cargando && !errorCatalogo && (
+            <div className="grid max-w-5xl items-start gap-6 lg:grid-cols-2">
               <CategoryOrderEditor categorias={GRUPOS_PUBLICOS} ordenInicial={categoryOrder} onGuardado={setCategoryOrder} />
+              <SubcategoryOrderEditor productos={productos} orden={ordenSubcategorias} onGuardado={(linea, grupo, orden) =>
+                setOrdenSubcategorias(prev => ({ ...prev, [linea]: { ...prev[linea], [grupo]: orden } }))} />
             </div>
           )}
 
