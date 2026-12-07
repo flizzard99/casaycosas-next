@@ -164,6 +164,7 @@ export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubc
           {['', ...categorias].map((grupo) => (
             <li key={grupo} className={grupo && filtros.categoria === grupo && subcategorias.length ? 'col-span-full' : undefined}>
               <button type="button" aria-pressed={filtros.categoria === grupo && !filtros.subcategoria}
+                data-categoria-padre={filtros.categoria === grupo && filtros.subcategoria ? 'activa' : undefined}
                 className="shop-chip catalog-filter-button" onClick={() => actualizar({ categoria: grupo, subcategoria: '' })}>
                 {grupo || 'Todas las categorías'}
               </button>

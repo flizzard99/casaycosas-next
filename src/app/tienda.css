@@ -146,6 +146,11 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
 }
 .shop-chip { padding: .3rem .8rem; border: 1px solid var(--shop-line); border-radius: 99rem; }
 .shop-chip.catalog-filter-button { width: 100%; justify-content: flex-start; text-align: left; }
+.shop-chip[data-categoria-padre='activa'] {
+  background: var(--shop-subtle);
+  background: color-mix(in srgb, var(--shop-accent) 14%, var(--shop-surface));
+  border-color: var(--shop-accent);
+}
 .shop-chip[aria-pressed='true'], .shop-button {
   background: var(--shop-accent);
   border-color: var(--shop-accent);
