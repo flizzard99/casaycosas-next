@@ -49,7 +49,10 @@ export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubc
   ordenSubcategorias?: Record<string, string[]>;
 }) {
   const categorias = useMemo(() => {
-    const grupos = new Map(categoriasDeLinea(linea, productos).map(grupo => [claveSubcategoria(grupo), grupo]));
+    const gruposConProductos = new Set(productos.map(producto => claveSubcategoria(grupoProducto(producto, linea))));
+    const grupos = new Map(categoriasDeLinea(linea, productos)
+      .map(grupo => [claveSubcategoria(grupo), grupo] as const)
+      .filter(([clave]) => gruposConProductos.has(clave)));
     const ordenadas: string[] = [];
     for (const grupo of ordenGrupos) {
       const clave = claveSubcategoria(grupo);
@@ -58,7 +61,8 @@ export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubc
       grupos.delete(clave);
     }
     ordenadas.push(...grupos.values());
-    return linea === 'remate' ? ordenadas : [CATEGORIA_OFERTAS, ...ordenadas];
+    if (linea !== 'remate' && productos.some(esOferta)) ordenadas.unshift(CATEGORIA_OFERTAS);
+    return ordenadas;
   }, [linea, ordenGrupos, productos]);
   const indice = useMemo(() => {
     const porClave = new Map(categorias.map(grupo => [claveSubcategoria(grupo), grupo]));
@@ -81,11 +85,15 @@ export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubc
       const query = new URLSearchParams(window.location.search);
       const categoriaSolicitada = query.get('categoria') ?? '';
       const categoria = categorias.find(grupo => claveSubcategoria(grupo) === claveSubcategoria(categoriaSolicitada)) ?? '';
+      const subcategoriaSolicitada = (query.get('subcategoria') ?? '').slice(0, 80);
+      const claveSubcategoriaSolicitada = claveSubcategoria(subcategoriaSolicitada);
+      const subcategoriaValida = claveSubcategoriaSolicitada && categoria && categoria !== CATEGORIA_OFERTAS &&
+        indice.some(({ grupo, producto }) => grupo === categoria && claveSubcategoria(producto.subcategoria) === claveSubcategoriaSolicitada);
       const pagina = Number(query.get('pagina'));
       setFiltros({
         busqueda: (query.get('q') ?? '').slice(0, 120),
         categoria,
-        subcategoria: categoria && categoria !== CATEGORIA_OFERTAS ? (query.get('subcategoria') ?? '').slice(0, 80) : '',
+        subcategoria: subcategoriaValida ? subcategoriaSolicitada : '',
         orden: ORDENES.find((opcion) => opcion.value === query.get('orden'))?.value ?? 'catalogo',
         disponibles: query.get('stock') === '1',
         pagina: Number.isSafeInteger(pagina) && pagina > 0 ? pagina : 1
@@ -94,7 +102,7 @@ export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubc
     leerFiltros();
     window.addEventListener('popstate', leerFiltros);
     return () => window.removeEventListener('popstate', leerFiltros);
-  }, [categorias]);
+  }, [categorias, indice]);
 
   function actualizar(cambios: Partial<Filtros>, guardarHistorial = false) {
     const siguientes = { ...filtros, pagina: 1, ...cambios };
