@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 import { validarInventario } from '@/lib/validarInventario';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { getProductosPublicos, getProductosAdmin, createProducto } from '@/lib/db';
+import { getProductosPublicos, getProductosAdmin, createProducto, LimiteFotosProducto } from '@/lib/db';
 import { verifySessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
@@ -55,6 +55,7 @@ export async function POST(req: NextRequest) {
     revalidatePath('/sitemap.xml');
     return NextResponse.json(producto, { status: 201 });
   } catch (e: unknown) {
+    if (e instanceof LimiteFotosProducto) return NextResponse.json({ error: e.message }, { status: 400 });
     console.error('[API Error] productos POST:', e);
     return NextResponse.json({ error: 'Error interno del servidor' }, { status: 500 });
   }

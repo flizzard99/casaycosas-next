@@ -1,13 +1,16 @@
 import { getProductoById } from '@/lib/db';
 import { parsearEncuadre } from '@/lib/encuadre';
 import { generarFotoSellada } from '@/lib/fotoSellada';
+import { MAX_PRODUCT_IMAGES } from '@/lib/uploadLimits';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(_: Request, { params }: { params: Promise<{ id: string; index: string }> }) {
   const { id, index } = await params;
-  if (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647 || !/^\d$/.test(index)) return new Response(null, { status: 404 });
+  if (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647 || !/^(0|[1-9]\d*)$/.test(index) || Number(index) >= MAX_PRODUCT_IMAGES) {
+    return new Response(null, { status: 404 });
+  }
 
   try {
     const producto = await getProductoById(Number(id));

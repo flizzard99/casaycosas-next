@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 import { validarInventario } from '@/lib/validarInventario';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { ConflictoInventario, getProductoById, updateProducto, deleteProducto, parseIdOrBadRequest } from '@/lib/db';
+import { ConflictoInventario, LimiteFotosProducto, getProductoById, updateProducto, deleteProducto, parseIdOrBadRequest } from '@/lib/db';
 import { verifySessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
@@ -57,6 +57,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json(producto);
   } catch (e: unknown) {
     if (e instanceof ConflictoInventario) return NextResponse.json({ error: e.message }, { status: 409 });
+    if (e instanceof LimiteFotosProducto) return NextResponse.json({ error: e.message }, { status: 400 });
     console.error('[API Error] producto PUT:', e);
     return NextResponse.json({ error: 'Error interno del servidor' }, { status: 500 });
   }

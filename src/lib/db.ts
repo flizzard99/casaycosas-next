@@ -6,6 +6,7 @@ import { nombreConVariante } from './variantes';
 import { precioActual, precioComprable } from './precios';
 import { ENVIO_CHILE, MARGEN_CONFIRMACION_TARJETA_MINUTOS, TRANSFERENCIA_RESERVA_HORAS, type DatosTransferencia, type MetodoPago } from './checkout';
 import type { Config, DisenoSeccion, FeaturedConfig, Producto, ProductoInput, Variante } from './types';
+import { MAX_PRODUCT_IMAGES } from './uploadLimits';
 
 export function parseIdOrBadRequest(id: string): number | null {
   const parsed = parseInt(id, 10);
@@ -783,18 +784,25 @@ export async function getProductoById(id: number): Promise<Producto | null> {
   const pool = getPool();
   await revisarReservasDeInventario(pool);
   const result = await pool.query(
-    `SELECT id, name, description, category, subcategoria, orden_catalogo, image_url, instagram_url, price, stock, visible, remate, precio_oferta, variantes, created_at, updated_at, images[1:10] AS images
+    `SELECT id, name, description, category, subcategoria, orden_catalogo, image_url, instagram_url, price, stock, visible, remate, precio_oferta, variantes, created_at, updated_at, images[1:$2] AS images
      FROM productos WHERE id = COALESCE((SELECT fusionado_en FROM productos WHERE id = $1), $1)`,
-    [id]
+    [id, MAX_PRODUCT_IMAGES]
   );
   return result.rows.length ? formatProducto(result.rows[0]) : null;
 }
 
 export class ConflictoInventario extends Error {}
 
+export class LimiteFotosProducto extends Error {
+  constructor() {
+    super(`Máximo ${MAX_PRODUCT_IMAGES} imágenes por producto.`);
+  }
+}
+
 export async function createProducto(data: ProductoInput): Promise<Producto> {
   await ensureSchema();
   const images = data.images?.length ? data.images : data.image_url ? [data.image_url] : [];
+  if (images.length > MAX_PRODUCT_IMAGES) throw new LimiteFotosProducto();
   const variantes = data.variantes ?? [];
   const stock = variantes.length ? variantes.reduce((total, v) => total + v.stock, 0) : data.stock ?? 0;
   const result = await getPool().query(
@@ -836,6 +844,7 @@ export async function updateProducto(id: number, data: ProductoInput): Promise<P
     }
 
     const images = data.images?.length ? data.images : data.image_url ? [data.image_url] : [];
+    if (images.length > Math.max(MAX_PRODUCT_IMAGES, anterior.images?.length ?? 0)) throw new LimiteFotosProducto();
     const categoria = categoriaDefinida(data.category);
     const stock = variantes.length ? variantes.reduce((total, v) => total + v.stock, 0) : data.stock ?? anterior.stock;
     const result = await client.query(
@@ -899,10 +908,14 @@ export async function agregarImagenes(id: number, nuevas: string[]): Promise<Pro
   await ensureSchema();
   const pool = getPool();
   const result = await pool.query(
-    `UPDATE productos SET images = array_cat(COALESCE(images, ARRAY[]::TEXT[]), $1) WHERE id = $2 RETURNING *`,
-    [nuevas, id]
+    `UPDATE productos SET images = array_cat(COALESCE(images, ARRAY[]::TEXT[]), $1::TEXT[])
+     WHERE id = $2 AND COALESCE(cardinality(images), 0) + cardinality($1::TEXT[]) <= $3 RETURNING *`,
+    [nuevas, id, MAX_PRODUCT_IMAGES]
   );
-  return result.rows.length ? formatProducto(result.rows[0]) : null;
+  if (result.rows.length) return formatProducto(result.rows[0]);
+  const producto = await pool.query('SELECT 1 FROM productos WHERE id = $1', [id]);
+  if (producto.rows.length) throw new LimiteFotosProducto();
+  return null;
 }
 
 export async function eliminarImagen(id: number, index: number): Promise<Producto | null> {

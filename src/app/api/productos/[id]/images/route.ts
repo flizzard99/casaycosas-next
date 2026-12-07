@@ -3,7 +3,8 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { agregarImagenes, parseIdOrBadRequest } from '@/lib/db';
+import { agregarImagenes, LimiteFotosProducto, parseIdOrBadRequest } from '@/lib/db';
+import { MAX_PRODUCT_IMAGES } from '@/lib/uploadLimits';
 import { verifySessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
@@ -19,9 +20,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!Array.isArray(images) || !images.length) {
       return NextResponse.json({ error: 'images debe ser un array no vacío' }, { status: 400 });
     }
-    if (images.length > 8) {
-      return NextResponse.json({ error: 'Máximo 8 imágenes por producto' }, { status: 400 });
-    }
+    if (images.length > MAX_PRODUCT_IMAGES) throw new LimiteFotosProducto();
     const id = parseIdOrBadRequest((await params).id);
     if (id === null) return NextResponse.json({ error: 'ID inválido' }, { status: 400 });
     const producto = await agregarImagenes(id, images);
@@ -29,6 +28,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     revalidatePath(`/producto/${id}`, 'page');
     return NextResponse.json(producto);
   } catch (e: unknown) {
+    if (e instanceof LimiteFotosProducto) return NextResponse.json({ error: e.message }, { status: 400 });
     console.error('[API Error] images:', e);
     return NextResponse.json({ error: 'Error interno del servidor' }, { status: 500 });
   }
