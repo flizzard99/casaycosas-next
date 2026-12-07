@@ -1,0 +1,60 @@
+export type EventoCorreo = 'creado' | 'confirmado' | 'cancelado' | 'despachado';
+export type EstadoCorreo = 'pendiente' | 'aceptado' | 'entregado' | 'rebotado' | 'fallido' | 'omitido';
+export type CorreoPedido = { id: number; evento: EventoCorreo; estado: EstadoCorreo; intentos: number; error: string | null };
+export type DocumentoPedido = { tipo: 'boleta' | 'factura' | 'nota_credito'; folio: string; fecha: string };
+
+export const esquemaOperacion = `
+  ALTER TABLE public.pedidos ADD COLUMN IF NOT EXISTS documentos_tributarios JSONB NOT NULL DEFAULT '[]'::jsonb;
+  CREATE TABLE IF NOT EXISTS public.correo_pedidos (
+    id SERIAL PRIMARY KEY,
+    pedido_id INTEGER NOT NULL REFERENCES public.pedidos(id) ON DELETE CASCADE,
+    evento TEXT NOT NULL CHECK (evento IN ('creado', 'confirmado', 'cancelado', 'despachado')),
+    estado TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'aceptado', 'fallido', 'omitido')),
+    intentos INTEGER NOT NULL DEFAULT 0,
+    generacion INTEGER NOT NULL DEFAULT 0,
+    proximo_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    proveedor_id TEXT,
+    error TEXT,
+    UNIQUE (pedido_id, evento)
+  );
+  ALTER TABLE public.correo_pedidos ENABLE ROW LEVEL SECURITY;
+  CREATE INDEX IF NOT EXISTS correo_pedidos_pendientes_idx ON public.correo_pedidos(proximo_at) WHERE estado = 'pendiente';
+  CREATE TABLE IF NOT EXISTS public.correo_entregas (
+    proveedor_id TEXT PRIMARY KEY,
+    estado TEXT NOT NULL CHECK (estado IN ('aceptado', 'entregado', 'rebotado')),
+    evento_at TIMESTAMPTZ NOT NULL,
+    registrado_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  );
+  ALTER TABLE public.correo_entregas ENABLE ROW LEVEL SECURITY;
+  CREATE TABLE IF NOT EXISTS public.operacion_tienda (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    ultimo_mantenimiento TIMESTAMPTZ NOT NULL
+  );
+  ALTER TABLE public.operacion_tienda ENABLE ROW LEVEL SECURITY;
+
+  CREATE OR REPLACE FUNCTION public.registrar_correo_pedido() RETURNS trigger
+    LANGUAGE plpgsql SET search_path = '' AS $operacion$
+  DECLARE aviso text;
+  BEGIN
+    IF NULLIF(NEW.cliente_email, '') IS NULL OR NEW.eliminado_at IS NOT NULL THEN
+      RETURN NEW;
+    END IF;
+    IF TG_OP = 'INSERT' THEN
+      IF NEW.metodo_pago = 'transferencia' THEN aviso := 'creado'; END IF;
+    ELSIF NEW.pago_url IS NOT NULL AND OLD.pago_url IS NULL THEN aviso := 'creado';
+    ELSIF NEW.estado = 'confirmado' AND OLD.estado IS DISTINCT FROM NEW.estado THEN aviso := 'confirmado';
+    ELSIF NEW.estado = 'cancelado' AND OLD.estado IS DISTINCT FROM NEW.estado
+      AND (NEW.metodo_pago = 'transferencia' OR NEW.pago_referencia IS NULL) THEN aviso := 'cancelado';
+    ELSIF NEW.despachado_at IS NOT NULL AND OLD.despachado_at IS NULL THEN aviso := 'despachado';
+    END IF;
+    IF aviso IS NOT NULL THEN
+      INSERT INTO public.correo_pedidos (pedido_id, evento) VALUES (NEW.id, aviso)
+        ON CONFLICT (pedido_id, evento) DO NOTHING;
+    END IF;
+    RETURN NEW;
+  END;
+  $operacion$;
+  CREATE OR REPLACE TRIGGER pedidos_registrar_correo
+    AFTER INSERT OR UPDATE OF pago_url, estado, despachado_at ON public.pedidos
+    FOR EACH ROW EXECUTE FUNCTION public.registrar_correo_pedido();
+`;

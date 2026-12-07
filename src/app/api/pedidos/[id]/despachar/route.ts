@@ -3,9 +3,7 @@ import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
 import { despacharPedido, parseIdOrBadRequest } from '@/lib/db';
-import { enviarEmailPedidoDespachado } from '@/lib/email';
-import { origenTienda } from '@/lib/origenTienda';
-import { rutaSeguimiento } from '@/lib/checkout';
+import { programarCorreos } from '@/lib/procesarCorreos';
 
 export const runtime = 'nodejs';
 
@@ -22,8 +20,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   try {
     const pedido = await despacharPedido(id, body.codigo.trim());
     if (!pedido) return NextResponse.json({ error: 'El pedido ya fue despachado o requiere confirmación.' }, { status: 409 });
-    const origen = origenTienda();
-    if (origen) await enviarEmailPedidoDespachado(pedido, origen + rutaSeguimiento(pedido.codigo_publico, pedido.pago_referencia));
+    programarCorreos(pedido.id);
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error('[despacho]', error);

@@ -49,7 +49,10 @@ export const metadata: Metadata = {
     apple: '/oveja-logo.png'
   },
   manifest: '/manifest.json',
-  robots: { index: true, follow: true }
+  robots: {
+    index: process.env.TIENDA_PUBLICADA === 'true' && process.env.VERCEL_ENV !== 'preview',
+    follow: process.env.TIENDA_PUBLICADA === 'true' && process.env.VERCEL_ENV !== 'preview'
+  }
 };
 
 export const viewport: Viewport = {

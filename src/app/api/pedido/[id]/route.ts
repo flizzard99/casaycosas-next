@@ -5,8 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPedidoPublico, registrarPagoMercadoPago, resumenPublicoPedido } from '@/lib/db';
 import { ORDER_ACCESS_COOKIE_NAME, verifyOrderAccessToken } from '@/lib/auth';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
-import { rutaSeguimiento } from '@/lib/checkout';
-import { enviarEmailCambioEstado } from '@/lib/email';
+import { programarCorreos } from '@/lib/procesarCorreos';
 import { esReferenciaDeCompra, origenCheckout, verificarPagoMercadoPago } from '@/lib/mercadoPago';
 
 const noCache = { 'Cache-Control': 'private, no-store' };
@@ -49,9 +48,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!pago || pago.referencia !== referencia) return new NextResponse(null, { status: 409 });
 
     const confirmado = await registrarPagoMercadoPago(pago, pedido.codigo);
-    if (confirmado) {
-      await enviarEmailCambioEstado(confirmado, origen + rutaSeguimiento(confirmado.codigo_publico, referencia));
-    }
+    if (confirmado) programarCorreos(confirmado.id);
     const actualizado = confirmado ? resumenPublicoPedido(confirmado) : await getPedidoPublico(codigo, referencia);
     if (!actualizado) return new NextResponse(null, { status: 404 });
 

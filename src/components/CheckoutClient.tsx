@@ -35,11 +35,22 @@ export default function CheckoutClient({ tarjeta, transferencia }: { tarjeta: bo
     const datos = Object.fromEntries(new FormData(event.currentTarget));
     const productos = items.map(({ id, qty, varianteId }) => ({ id, qty, varianteId }));
     const clave = JSON.stringify({ datos: { ...datos, aceptaTerminos }, conEnvio, metodoPago, productos, total });
-    const referencia = intento.current?.clave === clave ? intento.current.referencia : crypto.randomUUID();
-    intento.current = { clave, referencia };
     setProcesando(true);
     setError('');
     try {
+      let referencia = intento.current?.clave === clave ? intento.current.referencia : crypto.randomUUID();
+      try {
+        const huella = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(clave));
+        const firma = Array.from(new Uint8Array(huella), byte => byte.toString(16).padStart(2, '0')).join('');
+        const previo = JSON.parse(sessionStorage.getItem('cyc-intento-compra') ?? 'null');
+        if (previo?.firma === firma && typeof previo.referencia === 'string' && previo.hasta > Date.now()) {
+          referencia = previo.referencia;
+        }
+        sessionStorage.setItem('cyc-intento-compra', JSON.stringify({ firma, referencia, hasta: Date.now() + 2 * 60 * 60 * 1000 }));
+      } catch {
+        // La referencia se mantiene en memoria si no hay almacenamiento.
+      }
+      intento.current = { clave, referencia };
       const response = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -47,6 +58,10 @@ export default function CheckoutClient({ tarjeta, transferencia }: { tarjeta: bo
       });
       const resultado = await response.json();
       if (!response.ok) {
+        if (resultado.nuevoIntento) {
+          intento.current = null;
+          try { sessionStorage.removeItem('cyc-intento-compra'); } catch { /* almacenamiento inaccesible */ }
+        }
         setError(resultado.error || 'No se pudo iniciar el pago.');
         return;
       }

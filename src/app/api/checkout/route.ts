@@ -8,8 +8,9 @@ import { rutaSeguimiento } from '@/lib/checkout';
 import { origenTienda } from '@/lib/origenTienda';
 import { revalidarCatalogo } from '@/lib/revalidarCatalogo';
 import { validarDestinoChile } from '@/lib/geografiaChile';
-import { enviarEmailPedidoCreado } from '@/lib/email';
+import { programarCorreos } from '@/lib/procesarCorreos';
 import { VERSION_LEGAL, VERSION_PRIVACIDAD } from '@/lib/legal';
+import { registrarErrorOperacion } from '@/lib/registroOperacion';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,6 +20,9 @@ function texto(valor: unknown, maximo: number) {
 }
 
 export async function POST(req: NextRequest) {
+  if (process.env.TIENDA_PAUSAR_COMPRAS === 'true') {
+    return NextResponse.json({ error: 'Las compras están temporalmente en pausa. Tu carrito se conserva.' }, { status: 503 });
+  }
   const origenSolicitud = req.headers.get('origin');
   if (origenSolicitud && origenSolicitud !== req.nextUrl.origin && origenSolicitud !== origenTienda()) {
     return NextResponse.json({ error: 'Solicitud no válida.' }, { status: 403 });
@@ -74,6 +78,7 @@ export async function POST(req: NextRequest) {
   }
 
   const referencia = body.referencia;
+  let codigoPedido: string | undefined;
   try {
     const transferencia = metodo === 'transferencia' ? await getDatosTransferencia() : null;
     if (metodo === 'transferencia' && !transferencia) {
@@ -84,22 +89,28 @@ export async function POST(req: NextRequest) {
       ...datosPago, referencia, despacho, totalEsperado: body.total,
       aceptacionLegal: { version: VERSION_LEGAL, fecha: new Date().toISOString(), avisoPrivacidad: VERSION_PRIVACIDAD }
     });
+    codigoPedido = pedido.codigo_publico;
     for (const id of new Set(pedido.items.map((item) => item.producto_id))) revalidatePath(`/producto/${id}`);
     revalidarCatalogo();
     const seguimiento = rutaSeguimiento(pedido.codigo_publico, referencia);
-    const url = origen ? await obtenerEnlaceDePago(pedido, referencia, () => crearPreferencia(pedido, referencia, origen)) : null;
-    const correo = await enviarEmailPedidoCreado(pedido, req.nextUrl.origin + seguimiento);
-    return NextResponse.json({ url, seguimiento, correo: correo.ok ? 'enviado' : 'no_enviado' }, { headers: { 'Cache-Control': 'private, no-store' } });
+    const url = origen ? await obtenerEnlaceDePago(pedido, referencia, () => crearPreferencia(pedido, referencia, origen),
+      error => error instanceof MercadoPagoError && error.rechazoDefinitivo) : null;
+    programarCorreos(pedido.id);
+    return NextResponse.json({ url, seguimiento }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     if (error instanceof MercadoPagoError) {
-      console.error('[checkout][mercadopago]', { codigo: error.codigo });
-      return NextResponse.json({ error: error.mensajePublico, code: error.codigo }, { status: 503 });
+      registrarErrorOperacion('preferencia', error.codigo, codigoPedido);
+      if (error.rechazoDefinitivo) {
+        for (const id of new Set<number>(items.map((item: { id: number }) => item.id))) revalidatePath(`/producto/${id}`);
+        revalidarCatalogo();
+      }
+      return NextResponse.json({ error: error.mensajePublico, code: error.codigo, nuevoIntento: error.rechazoDefinitivo }, { status: 503 });
     }
     const detalle = error instanceof Error ? error.message : '';
-    if (/^(Stock insuficiente|Producto \d+ no encontrado|Producto sin precio de venta:|El precio de los productos cambió|La sesión de pago corresponde|Total de compra inválido|Selecciona una variante|El pedido fue eliminado)/.test(detalle)) {
-      return NextResponse.json({ error: detalle }, { status: 409 });
+    if (/^(Stock insuficiente|Producto \d+ no encontrado|Producto sin precio de venta:|El precio de los productos cambió|La sesión de pago corresponde|Total de compra inválido|Selecciona una variante|La reserva terminó)/.test(detalle)) {
+      return NextResponse.json({ error: detalle, nuevoIntento: detalle.startsWith('La reserva terminó') }, { status: 409 });
     }
-    console.error('[checkout] No se pudo completar el pedido.');
+    registrarErrorOperacion('pedido', 'CHECKOUT_FALLO', codigoPedido);
     return NextResponse.json({ error: 'No pudimos continuar con el pedido. Puedes volver a intentarlo.' }, { status: 502 });
   }
 }

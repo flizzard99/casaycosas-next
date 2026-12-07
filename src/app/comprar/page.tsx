@@ -16,8 +16,9 @@ export const metadata: Metadata = {
 };
 
 export default async function ComprarPage() {
-  const tarjeta = !!origenCheckout();
-  const transferencia = !!await getDatosTransferencia().catch(() => null);
+  const pausada = process.env.TIENDA_PAUSAR_COMPRAS === 'true';
+  const tarjeta = !pausada && !!origenCheckout();
+  const transferencia = !pausada && !!await getDatosTransferencia().catch(() => null);
   return (
     <div className="shop">
       <Header />

@@ -7,6 +7,7 @@ import { precioActual, precioComprable } from './precios';
 import { ENVIO_CHILE, MARGEN_CONFIRMACION_TARJETA_MINUTOS, TRANSFERENCIA_RESERVA_HORAS, type DatosTransferencia, type MetodoPago } from './checkout';
 import type { Config, DisenoSeccion, FeaturedConfig, Producto, ProductoInput, Variante } from './types';
 import { MAX_PRODUCT_IMAGES } from './uploadLimits';
+import { esquemaOperacion, type CorreoPedido, type DocumentoPedido, type EventoCorreo } from './esquemaOperacion';
 
 export function parseIdOrBadRequest(id: string): number | null {
   const parsed = parseInt(id, 10);
@@ -90,6 +91,26 @@ async function initializeSchema() {
       );
       ALTER TABLE app_migrations ENABLE ROW LEVEL SECURITY;
       ALTER TABLE productos ADD COLUMN IF NOT EXISTS fusionado_en INTEGER;
+      ALTER TABLE productos ADD COLUMN IF NOT EXISTS catalogo_revisado_at TIMESTAMPTZ;
+      CREATE OR REPLACE FUNCTION public.invalidar_revision_producto() RETURNS trigger
+        LANGUAGE plpgsql SET search_path = '' AS $revision$
+      BEGIN
+        IF (NEW.name, NEW.description, NEW.category, NEW.subcategoria, NEW.image_url, NEW.images,
+            NEW.visible, NEW.price, NEW.precio_oferta, NEW.remate, NEW.fusionado_en)
+          IS DISTINCT FROM
+           (OLD.name, OLD.description, OLD.category, OLD.subcategoria, OLD.image_url, OLD.images,
+            OLD.visible, OLD.price, OLD.precio_oferta, OLD.remate, OLD.fusionado_en)
+          OR (SELECT jsonb_agg(v.datos - 'stock' ORDER BY v.orden) FROM jsonb_array_elements(NEW.variantes) WITH ORDINALITY AS v(datos, orden))
+            IS DISTINCT FROM
+             (SELECT jsonb_agg(v.datos - 'stock' ORDER BY v.orden) FROM jsonb_array_elements(OLD.variantes) WITH ORDINALITY AS v(datos, orden)) THEN
+          NEW.catalogo_revisado_at := NULL;
+        END IF;
+        RETURN NEW;
+      END;
+      $revision$;
+      CREATE OR REPLACE TRIGGER productos_invalidar_revision
+        BEFORE UPDATE ON public.productos FOR EACH ROW WHEN (OLD.catalogo_revisado_at IS NOT NULL)
+        EXECUTE FUNCTION public.invalidar_revision_producto();
     `);
     await client.query(`
       CREATE OR REPLACE FUNCTION update_updated_at()
@@ -297,6 +318,8 @@ export type Pedido = {
   despacho: DespachoPedido | null;
   despachado_at: string | null;
   codigo_despacho: string | null;
+  documentos_tributarios: DocumentoPedido[];
+  correos: CorreoPedido[];
 };
 
 export type DespachoPedido = { region: string; comuna: string; direccion: string; nota?: string };
@@ -403,6 +426,7 @@ async function initializePedidosSchema() {
       CREATE INDEX IF NOT EXISTS pedidos_eliminados_fecha_idx ON pedidos(eliminado_at) WHERE eliminado_at IS NOT NULL;
       CREATE INDEX IF NOT EXISTS pedidos_sin_revisar_idx ON pedidos(created_at DESC) WHERE revisado_at IS NULL AND eliminado_at IS NULL;
       CREATE INDEX IF NOT EXISTS pedido_items_pedido_id_idx ON pedido_items(pedido_id);
+      ${esquemaOperacion}
     `);
     await client.query('COMMIT');
   } catch (error) {
@@ -439,7 +463,9 @@ function formatPedido(row: Record<string, unknown>, items: PedidoItem[] = []): P
     pago_revision: (row.pago_revision as string) ?? null,
     despacho: (row.despacho as DespachoPedido) ?? null,
     despachado_at: (row.despachado_at as string) ?? null,
-    codigo_despacho: (row.codigo_despacho as string) ?? null
+    codigo_despacho: (row.codigo_despacho as string) ?? null,
+    documentos_tributarios: (row.documentos_tributarios as DocumentoPedido[]) ?? [],
+    correos: (row.correos as CorreoPedido[]) ?? [],
   };
 }
 
@@ -481,13 +507,115 @@ const RESTAURAR_STOCK_RESERVADO = `
     )
 `;
 
-async function expirarPedidosViejos(db: Pick<Pool, 'query'>): Promise<void> {
-  await db.query(`WITH pedidos_liberados AS (
+async function expirarPedidosViejos(db: Pick<Pool, 'query'>): Promise<number[]> {
+  const { rows } = await db.query<{ id: number }>(`WITH pedidos_liberados AS (
       UPDATE pedidos SET estado = 'expirado'
       WHERE estado = 'pendiente' AND eliminado_at IS NULL AND pago_estado IS DISTINCT FROM 'aprobado' AND created_at <= NOW() -
         (CASE WHEN pago_referencia IS NULL OR metodo_pago = 'transferencia' THEN $1::integer ELSE $2::integer END * INTERVAL '1 minute')
       RETURNING id
     ), ${RESTAURAR_STOCK_RESERVADO} SELECT id FROM stock_liberado`, [TRANSFERENCIA_RESERVA_HORAS * 60, COMPRA_EXPIRACION_MINUTOS]);
+  return rows.map(({ id }) => id);
+}
+
+export async function liberarReservasVencidas() {
+  await ensureSchema();
+  await ensurePedidosSchema();
+  return expirarPedidosViejos(getPool());
+}
+
+export async function tomarCorreosPendientes(pedidoId?: number) {
+  await ensurePedidosSchema();
+  const pool = getPool();
+  const { rows } = await pool.query<{ id: number; intento: number; generacion: number; evento: EventoCorreo; pedido: Record<string, unknown> }>(
+    `WITH candidatos AS (
+      SELECT id FROM correo_pedidos
+      WHERE estado = 'pendiente' AND proximo_at <= NOW() AND ($1::integer IS NULL OR pedido_id = $1)
+      ORDER BY proximo_at, id LIMIT 10 FOR UPDATE SKIP LOCKED
+    ), tomados AS (
+      UPDATE correo_pedidos c SET intentos = c.intentos + 1, proximo_at = NOW() + INTERVAL '2 minutes'
+      FROM candidatos WHERE candidatos.id = c.id RETURNING c.*
+    )
+    SELECT t.id, t.intentos AS intento, t.generacion, t.evento, to_jsonb(p) AS pedido
+    FROM tomados t JOIN pedidos p ON p.id = t.pedido_id ORDER BY t.id`, [pedidoId ?? null]
+  );
+  return rows.map(correo => ({ ...correo, pedido: formatPedido(correo.pedido, []) }));
+}
+
+export async function obtenerItemsCorreo(pedido: Pedido) {
+  return leerItems(getPool(), pedido.id);
+}
+
+export async function finalizarCorreo(
+  id: number, intento: number, generacion: number,
+  resultado: { proveedorId?: string; error?: string; omitir?: boolean }
+) {
+  const estado = resultado.omitir ? 'omitido' : resultado.proveedorId ? 'aceptado' : intento >= 5 ? 'fallido' : 'pendiente';
+  await getPool().query(
+    `UPDATE correo_pedidos SET estado = $4, proveedor_id = $5, error = $6,
+       proximo_at = NOW() + ($7::integer * INTERVAL '1 minute')
+     WHERE id = $1 AND intentos = $2 AND generacion = $3 AND estado = 'pendiente'`,
+    [id, intento, generacion, estado, resultado.proveedorId ?? null, resultado.error ?? null, 5 * 2 ** Math.min(intento - 1, 4)]
+  );
+  return estado;
+}
+
+export async function guardarEntregaCorreo(proveedorId: string, estado: 'aceptado' | 'entregado' | 'rebotado', fecha: string) {
+  await ensurePedidosSchema();
+  await getPool().query(
+    `INSERT INTO correo_entregas (proveedor_id, estado, evento_at) VALUES ($1, $2, $3)
+     ON CONFLICT (proveedor_id) DO UPDATE SET estado = EXCLUDED.estado, evento_at = EXCLUDED.evento_at
+     WHERE EXCLUDED.evento_at >= correo_entregas.evento_at
+       AND (correo_entregas.estado = 'aceptado' OR EXCLUDED.estado <> 'aceptado')`,
+    [proveedorId, estado, fecha]
+  );
+}
+
+export async function reencolarCorreo(pedidoId: number, correoId: number) {
+  await ensurePedidosSchema();
+  const { rowCount } = await getPool().query(
+    `UPDATE correo_pedidos c SET estado = 'pendiente', intentos = 0, proximo_at = NOW(),
+      generacion = CASE WHEN c.proveedor_id IS NULL THEN c.generacion ELSE c.generacion + 1 END, proveedor_id = NULL, error = NULL
+     FROM pedidos p WHERE p.id = c.pedido_id AND p.eliminado_at IS NULL AND c.pedido_id = $1 AND c.id = $2
+       AND (c.estado = 'fallido' OR EXISTS (SELECT 1 FROM correo_entregas e WHERE e.proveedor_id = c.proveedor_id AND e.estado = 'rebotado'))`,
+    [pedidoId, correoId]
+  );
+  return Boolean(rowCount);
+}
+
+export async function estadoOperacion() {
+  await ensurePedidosSchema();
+  const { rows: [estado] } = await getPool().query<{ ultimo_mantenimiento: string | null; correos_fallidos: number }>(
+    `SELECT (SELECT ultimo_mantenimiento FROM operacion_tienda WHERE id = 1) AS ultimo_mantenimiento,
+      (SELECT count(*)::integer FROM correo_pedidos c LEFT JOIN correo_entregas e ON e.proveedor_id = c.proveedor_id
+       WHERE c.estado = 'fallido' OR e.estado = 'rebotado') AS correos_fallidos`
+  );
+  return estado;
+}
+
+export async function registrarMantenimiento() {
+  await getPool().query(
+    `INSERT INTO operacion_tienda (id, ultimo_mantenimiento) VALUES (1, NOW())
+     ON CONFLICT (id) DO UPDATE SET ultimo_mantenimiento = EXCLUDED.ultimo_mantenimiento`
+  );
+  await getPool().query(
+    `DELETE FROM correo_entregas e WHERE registrado_at < NOW() - INTERVAL '7 days'
+     AND NOT EXISTS (SELECT 1 FROM correo_pedidos c WHERE c.proveedor_id = e.proveedor_id)`
+  );
+}
+
+export async function registrarDocumentoPedido(id: number, documento: DocumentoPedido) {
+  await ensurePedidosSchema();
+  const { rowCount } = await getPool().query(
+    `UPDATE pedidos SET documentos_tributarios = documentos_tributarios || jsonb_build_array($2::jsonb)
+      WHERE id = $1 AND eliminado_at IS NULL AND (pago_estado = 'aprobado' OR estado = 'confirmado'
+       OR ($2::jsonb->>'tipo' = 'nota_credito' AND documentos_tributarios <> '[]'::jsonb))
+       AND NOT EXISTS (
+         SELECT 1 FROM jsonb_array_elements(documentos_tributarios) d
+         WHERE d->>'tipo' = $2::jsonb->>'tipo' AND d->>'folio' = $2::jsonb->>'folio'
+       )`,
+    [id, JSON.stringify(documento)]
+  );
+  return Boolean(rowCount);
 }
 
 let ultimaRevisionInventario = 0;
@@ -538,7 +666,7 @@ export async function crearPedido(items: ItemCompra[], clienteNombre: string, cl
     const costoEnvio = sinEnvio ? 0 : ENVIO_CHILE.precio;
     if (existente.rows.length) {
       const row = existente.rows[0];
-      if (row.eliminado_at) throw new Error('El pedido fue eliminado. Recarga la página para iniciar una compra nueva.');
+      if (row.eliminado_at || ['cancelado', 'expirado'].includes(row.estado)) throw new Error('La reserva terminó. Inicia una compra nueva.');
       const detalle = await leerItems(client, row.id);
       if (row.total !== compra.totalEsperado || row.metodo_pago !== compra.metodo || detalle.length !== items.length ||
           !items.every((item) => detalle.some((linea) => linea.producto_id === item.id && linea.qty === item.qty && (linea.variante_id ?? undefined) === item.varianteId)) ||
@@ -624,12 +752,18 @@ export async function getPedidosAdmin(estado: EstadoPedido | 'revision' | 'sin_r
       ($1 = 'sin_revisar' AND p.revisado_at IS NULL) OR p.estado = $1) END)`;
   const [rows, cantidad] = await Promise.all([
     pool.query(`
-      SELECT p.*, COALESCE(detalle.items, '[]'::json) AS items
+      SELECT p.*, COALESCE(detalle.items, '[]'::json) AS items, COALESCE(avisos.correos, '[]'::json) AS correos
       FROM (SELECT p.* FROM pedidos p WHERE ${filtro} ORDER BY p.created_at DESC, p.id DESC LIMIT 24 OFFSET $2) p
       LEFT JOIN LATERAL (
         SELECT json_agg(json_build_object('producto_id', producto_id, 'nombre', nombre, 'qty', qty, 'precio', precio, 'variante_id', variante_id) ORDER BY id) AS items
         FROM pedido_items WHERE pedido_id = p.id
       ) detalle ON true
+      LEFT JOIN LATERAL (
+        SELECT json_agg(json_build_object('id', c.id, 'evento', c.evento, 'estado', COALESCE(e.estado, c.estado),
+          'intentos', c.intentos, 'error', c.error) ORDER BY c.id) AS correos
+        FROM correo_pedidos c LEFT JOIN correo_entregas e ON e.proveedor_id = c.proveedor_id
+        WHERE c.pedido_id = p.id
+      ) avisos ON true
       ORDER BY p.created_at DESC, p.id DESC
     `, [estado, (pagina - 1) * 24]),
     pool.query(`SELECT count(*)::integer AS total FROM pedidos p WHERE ${filtro}`, [estado])
@@ -754,7 +888,8 @@ function formatProducto(row: Record<string, unknown>): Producto {
     stock: (row.stock as number) || 0,
     images,
     created_at: row.created_at as string,
-    updated_at: row.updated_at as string | undefined
+    updated_at: row.updated_at as string | undefined,
+    catalogoRevisadoAt: row.catalogo_revisado_at as string | undefined
   };
 }
 
@@ -777,6 +912,19 @@ export async function getProductosAdmin(): Promise<Producto[]> {
   await revisarReservasDeInventario(pool);
   const result = await pool.query(`SELECT * FROM productos WHERE fusionado_en IS NULL ORDER BY created_at DESC`);
   return result.rows.map(formatProducto);
+}
+
+export async function revisarFichaCatalogo(id: number, version: string) {
+  await ensureSchema();
+  const { rows } = await getPool().query(
+    `UPDATE productos SET catalogo_revisado_at = NOW()
+      WHERE id = $1 AND fusionado_en IS NULL AND date_trunc('milliseconds', updated_at) = $2::timestamptz
+        AND (visible IS FALSE OR stock <= 0 OR price <= 0 OR
+          EXISTS (SELECT 1 FROM unnest(array_prepend(image_url, images)) AS foto
+            WHERE foto ~* '^(https?://|/[^/])'))
+      RETURNING *`, [id, version]
+  );
+  return rows.length ? formatProducto(rows[0]) : null;
 }
 
 export async function getProductoById(id: number): Promise<Producto | null> {
@@ -1117,8 +1265,12 @@ export async function autorizarSeguimientoPedido(codigo: string, email: string):
   return rowCount === 1;
 }
 
-export async function obtenerEnlaceDePago(pedido: Pedido, referencia: string, crearEnlace: () => Promise<string>): Promise<string | null> {
+export async function obtenerEnlaceDePago(
+  pedido: Pedido, referencia: string, crearEnlace: () => Promise<string>,
+  liberarAnteRechazo: (error: unknown) => boolean = () => false
+): Promise<string | null> {
   const client = await getPool().connect();
+  let rechazo: { error: unknown } | undefined;
   try {
     await client.query('BEGIN');
     const { rows } = await client.query(
@@ -1129,17 +1281,26 @@ export async function obtenerEnlaceDePago(pedido: Pedido, referencia: string, cr
     );
     let url: string | null = rows[0]?.pago_url ?? null;
     if (rows.length && !url) {
-      url = await crearEnlace();
-      await client.query('UPDATE pedidos SET pago_url = $2 WHERE id = $1', [pedido.id, url]);
+      try {
+        url = await crearEnlace();
+      } catch (error) {
+        if (!liberarAnteRechazo(error)) throw error;
+        await client.query(`WITH pedidos_liberados AS (
+          UPDATE pedidos SET estado = 'cancelado' WHERE id = $1 RETURNING id
+        ), ${RESTAURAR_STOCK_RESERVADO} SELECT id FROM stock_liberado`, [pedido.id]);
+        rechazo = { error };
+      }
+      if (url) await client.query('UPDATE pedidos SET pago_url = $2 WHERE id = $1', [pedido.id, url]);
     }
     await client.query('COMMIT');
-    return url;
+    if (!rechazo) return url;
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
   } finally {
     client.release();
   }
+  throw rechazo.error;
 }
 
 export async function registrarPagoMercadoPago(pago: { referencia: string; id: string; total: number; moneda: string; estado: string }, codigoEsperado?: string) {

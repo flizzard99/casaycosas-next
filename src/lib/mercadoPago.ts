@@ -11,6 +11,10 @@ export class MercadoPagoError extends Error {
     super(detalle || mensajePublico);
     this.name = 'MercadoPagoError';
   }
+
+  get rechazoDefinitivo() {
+    return ['MP_CREDENCIALES_INVALIDAS', 'MP_PREFERENCIA_RECHAZADA', 'MP_MODO_INCORRECTO'].includes(this.codigo);
+  }
 }
 
 export function estadoConfiguracionMercadoPago() {
@@ -27,8 +31,8 @@ export function esReferenciaDeCompra(valor: unknown): valor is string {
 }
 
 export function origenCheckout(origenSolicitud?: string) {
-  if (!process.env.MP_ACCESS_TOKEN || !process.env.MP_WEBHOOK_SECRET) return null;
-  if (process.env.VERCEL_ENV === 'preview' && process.env.MP_SANDBOX !== 'true') return null;
+  const { configurado, sandbox } = estadoConfiguracionMercadoPago();
+  if (!configurado || (process.env.VERCEL_ENV === 'preview' && !sandbox)) return null;
   if (origenSolicitud) {
     try {
       const url = new URL(origenSolicitud);
@@ -49,7 +53,8 @@ async function consultarMercadoPago(path: string, init?: RequestInit) {
       signal: AbortSignal.timeout(8000),
       headers: {
         Authorization: `Bearer ${process.env.MP_ACCESS_TOKEN}`,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        ...init?.headers
       }
     });
   } catch (error) {
@@ -101,6 +106,7 @@ export async function crearPreferencia(pedido: Pedido, referencia: string, orige
 
   const resultado = await consultarMercadoPago('/checkout/preferences', {
     method: 'POST',
+    headers: { 'X-Idempotency-Key': referencia },
     body: JSON.stringify({
       items,
       external_reference: referencia,

@@ -7,6 +7,8 @@ type Estado = {
   correo: { configurado: boolean; codigo?: string; detalle?: string; remitente?: string };
   mercadoPago: { configurado: boolean; codigo: string; sandbox: boolean };
   sitio: string | null;
+  operacion?: { ultimo_mantenimiento: string | null; correos_fallidos: number } | null;
+  webhookCorreo?: boolean;
 };
 
 export default function IntegracionesPanel() {
@@ -59,6 +61,17 @@ export default function IntegracionesPanel() {
           </p>
         </div>
       </div>
+      {estado && (
+        <div className="mt-3 rounded-lg border border-verde-noche/10 p-3 text-sm">
+          <p>Último mantenimiento {estado.operacion?.ultimo_mantenimiento
+            ? new Date(estado.operacion.ultimo_mantenimiento).toLocaleString('es-CL', { timeZone: 'America/Santiago' })
+            : 'sin registro'}</p>
+          <p>Eventos de Resend {estado.webhookCorreo ? 'con firma configurada' : 'pendientes de configurar'}</p>
+          {Boolean(estado.operacion?.correos_fallidos) && (
+            <p className="font-semibold text-red-700">Correos fallidos o rebotados: {estado.operacion?.correos_fallidos}</p>
+          )}
+        </div>
+      )}
       <form onSubmit={probar} className="mt-4 flex flex-wrap items-end gap-2">
         <label className="min-w-56 flex-1 text-sm">Enviar prueba a
           <input name="email" type="email" required maxLength={200} className="mt-1 block min-h-10 w-full rounded-lg border border-verde-noche/20 px-3" />

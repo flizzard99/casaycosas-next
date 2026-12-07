@@ -30,7 +30,7 @@ const FEATURED_DEFAULT: Pick<Config, 'featured' | 'featuredByLine'> = {
 const PAGE_SIZE = 24;
 
 type Vista = 'productos' | 'categorias' | 'destacados' | 'pedidos' | 'diseno';
-type FiltroEstado = 'todos' | 'en-stock' | 'agotado' | 'ocultos' | 'remate';
+type FiltroEstado = 'todos' | 'en-stock' | 'agotado' | 'ocultos' | 'remate' | 'pendiente_revision';
 const ESTADOS_PEDIDO = {
   sin_revisar: 'Nuevos · sin revisar',
   pendiente: 'Pendientes',
@@ -274,6 +274,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
       const porTexto = !term || normalizarBusqueda(`${p.name} ${p.category} ${grupo} ${p.subcategoria}`).includes(term);
       const porEstado =
         estadoFiltro === 'todos' ||
+        (estadoFiltro === 'pendiente_revision' && !p.catalogoRevisadoAt) ||
         (estadoFiltro === 'en-stock' && p.stock > 0) ||
         (estadoFiltro === 'agotado' && p.stock <= 0) ||
         (estadoFiltro === 'ocultos' && !p.visible) ||
@@ -319,6 +320,12 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
 
   function actualizarProducto(actualizado: Producto) {
     setProductos((prev) => prev.map((p) => (p.id === actualizado.id ? actualizado : p)));
+  }
+
+  function aprobarFicha(producto: Producto) {
+    return ejecutarAccion<Producto>(`producto-${producto.id}`, `/api/productos/${producto.id}/revision`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: producto.updated_at })
+    }, 'Ficha marcada como revisada.', actualizarProducto);
   }
 
   function ajustarStock(id: number, delta: number) {
@@ -385,6 +392,12 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     return ejecutarAccion(`pedido-${id}`, `/api/pedidos/${id}/despachar`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo })
     }, 'Despacho registrado.', () => setRecargarPedidos((valor) => valor + 1));
+  }
+
+  function actualizarOperacion(id: number, datos: Record<string, string | number>, mensaje: string) {
+    return ejecutarAccion(`pedido-${id}`, `/api/pedidos/${id}/operacion`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos)
+    }, mensaje, () => setRecargarPedidos(valor => valor + 1));
   }
 
   async function handleLogout() {
@@ -609,6 +622,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   className="px-3 py-2 rounded-lg border border-verde-noche/15 text-sm bg-white"
                 >
                   <option value="todos">Todos los estados</option>
+                  <option value="pendiente_revision">Pendientes de revisión</option>
                   <option value="en-stock">En stock</option>
                   <option value="agotado">Agotados</option>
                   <option value="ocultos">Ocultos</option>
@@ -649,6 +663,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                 <>
                   <p className="text-xs text-verde-noche/50 mb-3">
                     {filtrados.length} de {productos.length} productos · página {paginaActual} de {totalPaginas}
+                    {' · '}{productos.filter(producto => !producto.catalogoRevisadoAt).length} pendientes de revisión
                   </p>
                   <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
                     {productosPagina.map((p) => {
@@ -684,6 +699,12 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                             </div>
                             <p className="mb-2 text-xs font-medium text-verde-oscuro">{LINEAS[linea].nombre} · {grupoProducto(p, linea)}{p.subcategoria ? ` · ${p.subcategoria}` : ''}</p>
                             {p.ordenCatalogo != null && <p className="mb-2 text-xs text-verde-noche/70">Posición en catálogo: {p.ordenCatalogo}</p>}
+                            {p.catalogoRevisadoAt ? <p className="mb-2 text-xs font-semibold text-verde-oscuro">Ficha revisada</p> : (
+                              <button type="button" disabled={!!ocupado} onClick={() => aprobarFicha(p)}
+                                className="mb-2 min-h-9 rounded border border-verde-noche/20 px-2 text-xs font-semibold disabled:opacity-50">
+                                Marcar ficha como revisada
+                              </button>
+                            )}
                             <div className="mb-3 flex flex-wrap items-center justify-between gap-1">
                               <PrecioProducto producto={p} className="text-sm font-semibold text-verde-oscuro" />
                               <span className={`rounded-full px-2 py-1 text-xs font-semibold ${stockColor}`}>
@@ -839,6 +860,51 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                           </ul>
                           {ped.costo_envio > 0 && <p className="mb-1 text-right text-sm">Envío {formatoCLP.format(ped.costo_envio)}</p>}
                           <p className="mb-3 text-right font-semibold">Total {formatoCLP.format(ped.total)}</p>
+                          <details className="mb-3 rounded-lg border border-verde-noche/15 p-3 text-sm">
+                            <summary className="cursor-pointer font-semibold">Correos y documentos tributarios</summary>
+                            <ul className="mt-2 space-y-1">
+                              {ped.correos?.map(correo => (
+                                <li key={correo.id} className="flex flex-wrap items-center justify-between gap-2">
+                                  <span>Correo {correo.evento} · {correo.estado}{correo.error && ` · ${correo.error}`}</span>
+                                  {!enPapelera && ['fallido', 'rebotado'].includes(correo.estado) && (
+                                    <button type="button" disabled={!!ocupado} className="min-h-9 rounded border border-verde-noche/20 px-2"
+                                      onClick={() => actualizarOperacion(ped.id, { accion: 'reenviar', correoId: correo.id }, 'Correo puesto en cola.')}>
+                                      Reenviar
+                                    </button>
+                                  )}
+                                </li>
+                              ))}
+                              {!ped.correos?.length && <li>Sin avisos registrados.</li>}
+                            </ul>
+                            <ul className="mt-2 border-t border-verde-noche/10 pt-2">
+                              {ped.documentos_tributarios?.map(doc => (
+                                <li key={`${doc.tipo}-${doc.folio}`}>{doc.tipo === 'nota_credito' ? 'Nota de crédito' : doc.tipo} · Folio {doc.folio} · {doc.fecha}</li>
+                              ))}
+                              {!ped.documentos_tributarios?.length && <li>Sin documento tributario registrado.</li>}
+                            </ul>
+                            {!enPapelera && (ped.estado === 'confirmado' || ped.pago_estado === 'aprobado' || Boolean(ped.documentos_tributarios?.length)) && (
+                              <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={event => {
+                                event.preventDefault();
+                                const datos = new FormData(event.currentTarget);
+                                actualizarOperacion(ped.id, { accion: 'documento', tipo: String(datos.get('tipo')),
+                                  folio: String(datos.get('folio')), fecha: String(datos.get('fecha')) }, 'Documento tributario registrado.');
+                              }}>
+                                <label>Documento
+                                  <select name="tipo" className="block min-h-10 rounded border border-verde-noche/20">
+                                    {(ped.estado === 'confirmado' || ped.pago_estado === 'aprobado') && <>
+                                      <option value="boleta">Boleta</option><option value="factura">Factura</option>
+                                    </>}
+                                    {Boolean(ped.documentos_tributarios?.length) && <option value="nota_credito">Nota de crédito</option>}
+                                  </select>
+                                </label>
+                                <label>Folio<input name="folio" inputMode="numeric" pattern="[1-9][0-9]{0,17}" maxLength={18} required
+                                  className="block min-h-10 w-24 rounded border border-verde-noche/20 px-2" /></label>
+                                <label>Fecha de emisión<input name="fecha" type="date" required
+                                  className="block min-h-10 rounded border border-verde-noche/20 px-2" /></label>
+                                <button type="submit" disabled={!!ocupado} className="min-h-10 rounded border border-verde-noche/20 px-2 font-semibold">Registrar</button>
+                              </form>
+                            )}
+                          </details>
                           {!enPapelera && sinRevisar && (
                             <button disabled={!!ocupado} onClick={() => marcarRevisado(ped.id)}
                               className="mb-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-verde/40 bg-sage/15 px-3 text-sm font-semibold text-verde-noche hover:bg-sage/30 disabled:opacity-50">

@@ -6,9 +6,7 @@ import { cancelarPedido, parseIdOrBadRequest } from '@/lib/db';
 import { verifySessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
-import { enviarEmailCambioEstado } from '@/lib/email';
-import { rutaSeguimiento } from '@/lib/checkout';
-import { origenTienda } from '@/lib/origenTienda';
+import { programarCorreos } from '@/lib/procesarCorreos';
 import { revalidatePath } from 'next/cache';
 import { revalidarCatalogo } from '@/lib/revalidarCatalogo';
 
@@ -25,8 +23,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!pedido) return NextResponse.json({ error: 'Pedido no encontrado o ya procesado' }, { status: 404 });
     for (const id of new Set(pedido.items.map((item) => item.producto_id))) revalidatePath(`/producto/${id}`);
     revalidarCatalogo();
-    const origen = origenTienda();
-    if (origen) await enviarEmailCambioEstado(pedido, origen + rutaSeguimiento(pedido.codigo_publico, pedido.pago_referencia));
+    programarCorreos(pedido.id);
     return NextResponse.json(pedido);
   } catch (e: unknown) {
     console.error('[API Error] cancelar:', e);

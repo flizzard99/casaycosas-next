@@ -4,6 +4,7 @@ import { verifyCsrf } from '@/lib/csrf';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
 import { enviarEmailPrueba, estadoConfiguracionCorreo } from '@/lib/email';
 import { estadoConfiguracionMercadoPago } from '@/lib/mercadoPago';
+import { estadoOperacion } from '@/lib/db';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,6 +18,8 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     correo: estadoConfiguracionCorreo(),
     mercadoPago: estadoConfiguracionMercadoPago(),
+    operacion: await estadoOperacion().catch(() => null),
+    webhookCorreo: Boolean(process.env.RESEND_WEBHOOK_SECRET?.trim()),
     sitio: process.env.NEXT_PUBLIC_SITE_URL || null
   }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

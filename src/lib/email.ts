@@ -69,20 +69,20 @@ async function enviar(args: Omit<EmailArgs, 'from'>, evento: string, idempotency
   }
 }
 
-export async function enviarEmailPedidoCreado(pedido: Pedido, estadoUrl: string): Promise<EmailResult> {
+export async function enviarEmailPedidoCreado(pedido: Pedido, estadoUrl: string, clave?: string): Promise<EmailResult> {
   if (!pedido.cliente_email) return { ok: false, codigo: 'EMAIL_CLIENTE_AUSENTE', detalle: 'El pedido no tiene correo.' };
   const items = pedido.items.map((item) => `<li>${item.qty} × ${escaparHtml(item.nombre)} — ${formatoCLP.format(item.precio * item.qty)}</li>`).join('');
   const pago = pedido.metodo_pago === 'transferencia'
     ? '<p>Tu pedido quedó reservado y está pendiente de transferencia. En el enlace encontrarás los datos bancarios y el plazo para pagar.</p>'
-    : '<p>Tu pedido quedó registrado. Completa el pago en Mercado Pago; desde el enlace también podrás retomar el pago si cerraste la ventana.</p>';
+    : '<p>Tu pedido quedó registrado. Desde el enlace puedes consultar su estado o continuar el pago si está pendiente.</p>';
   const envio = pedido.sin_envio
     ? '<p>Elegiste un pedido sin envío. Coordina la entrega con la tienda por WhatsApp.</p>'
     : pedido.costo_envio ? `<p>Envío Blue Express: ${formatoCLP.format(pedido.costo_envio)} · incluido en el total.</p>` : '';
   const html = plantilla('Recibimos tu pedido', `${pago}<ul style="padding-left:20px">${items}</ul>${envio}`, pedido, estadoUrl);
-  return enviar({ to: pedido.cliente_email, subject: `Recibimos tu pedido ${pedido.codigo_publico} · Casa y Cosas`, html }, 'pedido-creado', `pedido-${pedido.codigo_publico}-creado`);
+  return enviar({ to: pedido.cliente_email, subject: `Recibimos tu pedido ${pedido.codigo_publico} · Casa y Cosas`, html }, 'pedido-creado', clave ?? `pedido-${pedido.codigo_publico}-creado`);
 }
 
-export async function enviarEmailCambioEstado(pedido: Pedido, estadoUrl: string): Promise<EmailResult> {
+export async function enviarEmailCambioEstado(pedido: Pedido, estadoUrl: string, clave?: string): Promise<EmailResult> {
   if (!pedido.cliente_email) return { ok: false, codigo: 'EMAIL_CLIENTE_AUSENTE', detalle: 'El pedido no tiene correo.' };
   const confirmado = pedido.estado === 'confirmado';
   const titulo = confirmado ? '¡Pago confirmado!' : 'Pedido cancelado';
@@ -93,10 +93,10 @@ export async function enviarEmailCambioEstado(pedido: Pedido, estadoUrl: string)
     to: pedido.cliente_email,
     subject: `${titulo} · Pedido ${pedido.codigo_publico}`,
     html: plantilla(titulo, contenido, pedido, estadoUrl)
-  }, 'cambio-estado', `pedido-${pedido.codigo_publico}-${pedido.estado}`);
+  }, 'cambio-estado', clave ?? `pedido-${pedido.codigo_publico}-${pedido.estado}`);
 }
 
-export async function enviarEmailPedidoDespachado(pedido: Pedido, estadoUrl: string): Promise<EmailResult> {
+export async function enviarEmailPedidoDespachado(pedido: Pedido, estadoUrl: string, clave?: string): Promise<EmailResult> {
   if (!pedido.cliente_email) return { ok: false, codigo: 'EMAIL_CLIENTE_AUSENTE', detalle: 'El pedido no tiene correo.' };
   const codigo = pedido.codigo_despacho
     ? `<p>Código de seguimiento: <strong>${escaparHtml(pedido.codigo_despacho)}</strong></p>` : '';
@@ -104,7 +104,7 @@ export async function enviarEmailPedidoDespachado(pedido: Pedido, estadoUrl: str
     to: pedido.cliente_email,
     subject: `Tu pedido ${pedido.codigo_publico} fue despachado`,
     html: plantilla('Tu pedido va en camino', `<p>El pedido fue entregado al transportista.</p>${codigo}`, pedido, estadoUrl)
-  }, 'pedido-despachado', `pedido-${pedido.codigo_publico}-despachado`);
+  }, 'pedido-despachado', clave ?? `pedido-${pedido.codigo_publico}-despachado`);
 }
 
 export async function enviarEmailPrueba(destino: string): Promise<EmailResult> {

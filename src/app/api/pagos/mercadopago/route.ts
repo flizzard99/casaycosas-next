@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { registrarPagoMercadoPago } from '@/lib/db';
-import { enviarEmailCambioEstado } from '@/lib/email';
-import { origenCheckout, verificarPagoMercadoPago, verificarWebhookMercadoPago } from '@/lib/mercadoPago';
-import { rutaSeguimiento } from '@/lib/checkout';
+import { programarCorreos } from '@/lib/procesarCorreos';
+import { MercadoPagoError, origenCheckout, verificarPagoMercadoPago, verificarWebhookMercadoPago } from '@/lib/mercadoPago';
+import { registrarErrorOperacion } from '@/lib/registroOperacion';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,10 +23,10 @@ export async function POST(req: NextRequest) {
     if (!pago) return new NextResponse(null, { status: 204 });
 
     const pedido = await registrarPagoMercadoPago(pago);
-    if (pedido) await enviarEmailCambioEstado(pedido, origen + rutaSeguimiento(pedido.codigo_publico, pago.referencia));
+    if (pedido) programarCorreos(pedido.id);
     return new NextResponse(null, { status: 204 });
   } catch (error) {
-    console.error('[webhook Mercado Pago]', error);
+    registrarErrorOperacion('webhook-pago', error instanceof MercadoPagoError ? error.codigo : 'REGISTRO_PAGO_FALLO');
     return new NextResponse(null, { status: 502 });
   }
 }

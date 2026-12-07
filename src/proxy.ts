@@ -3,7 +3,11 @@ import { NextRequest, NextResponse } from 'next/server';
 export function proxy(request: NextRequest) {
   const host = request.headers.get('host')?.split(':')[0].toLowerCase();
   if (process.env.TIENDA_PUBLICADA === 'true' || (host !== 'casaycosas.cl' && host !== 'www.casaycosas.cl')) {
-    return NextResponse.next();
+    const response = NextResponse.next();
+    if (process.env.VERCEL_ENV === 'preview' || process.env.TIENDA_PUBLICADA !== 'true' || host !== 'www.casaycosas.cl') {
+      response.headers.set('X-Robots-Tag', 'noindex');
+    }
+    return response;
   }
 
   const path = request.nextUrl.pathname;
