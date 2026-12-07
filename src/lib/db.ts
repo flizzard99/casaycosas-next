@@ -483,7 +483,7 @@ function crearCodigoPublicoPedido() {
   return codigo;
 }
 
-function codigoPedidoValido(codigo: string) {
+export function codigoPedidoValido(codigo: string) {
   return /^[A-Z0-9]{6}$/.test(codigo) || /^CYC-(?:[A-Z0-9]{4}-){3}[A-Z0-9]{4}$/.test(codigo);
 }
 
@@ -739,12 +739,13 @@ export async function crearPedido(items: ItemCompra[], clienteNombre: string, cl
   }
 }
 
-export async function getPedidosAdmin(estado: EstadoPedido | 'revision' | 'sin_revisar' | 'papelera' | 'archivo' | 'todos', pagina: number): Promise<{ pedidos: Pedido[]; total: number }> {
+export async function getPedidosAdmin(estado: EstadoPedido | 'revision' | 'sin_revisar' | 'papelera' | 'archivo' | 'todos', pagina: number, codigo?: string): Promise<{ pedidos: Pedido[]; total: number }> {
   await ensureSchema();
   await ensurePedidosSchema();
   const pool = getPool();
   await expirarPedidosViejos(pool);
   const filtro = `(CASE
+    WHEN $2::text IS NOT NULL THEN p.codigo_publico = $2
     WHEN $1 = 'papelera' THEN p.eliminado_at >= NOW() - INTERVAL '30 days'
     WHEN $1 = 'archivo' THEN p.eliminado_at < NOW() - INTERVAL '30 days'
     ELSE
@@ -753,7 +754,7 @@ export async function getPedidosAdmin(estado: EstadoPedido | 'revision' | 'sin_r
   const [rows, cantidad] = await Promise.all([
     pool.query(`
       SELECT p.*, COALESCE(detalle.items, '[]'::json) AS items, COALESCE(avisos.correos, '[]'::json) AS correos
-      FROM (SELECT p.* FROM pedidos p WHERE ${filtro} ORDER BY p.created_at DESC, p.id DESC LIMIT 24 OFFSET $2) p
+      FROM (SELECT p.* FROM pedidos p WHERE ${filtro} ORDER BY p.created_at DESC, p.id DESC LIMIT 24 OFFSET $3) p
       LEFT JOIN LATERAL (
         SELECT json_agg(json_build_object('producto_id', producto_id, 'nombre', nombre, 'qty', qty, 'precio', precio, 'variante_id', variante_id) ORDER BY id) AS items
         FROM pedido_items WHERE pedido_id = p.id
@@ -765,8 +766,8 @@ export async function getPedidosAdmin(estado: EstadoPedido | 'revision' | 'sin_r
         WHERE c.pedido_id = p.id
       ) avisos ON true
       ORDER BY p.created_at DESC, p.id DESC
-    `, [estado, (pagina - 1) * 24]),
-    pool.query(`SELECT count(*)::integer AS total FROM pedidos p WHERE ${filtro}`, [estado])
+    `, [estado, codigo ?? null, (pagina - 1) * 24]),
+    pool.query(`SELECT count(*)::integer AS total FROM pedidos p WHERE ${filtro}`, [estado, codigo ?? null])
   ]);
   return { pedidos: rows.rows.map((row) => formatPedido(row, row.items)), total: cantidad.rows[0].total };
 }

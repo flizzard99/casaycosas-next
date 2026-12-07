@@ -5,7 +5,7 @@ import { LINEAS, claveSubcategoria, grupoProducto, lineaProducto, nombresSubcate
 import { compararOrdenCatalogo, compararRecientes } from '@/lib/ordenCatalogo';
 import { destacadosDeLinea, TITULO_DESTACADOS } from '@/lib/destacados';
 import { precioActual } from '@/lib/precios';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import ProductForm from './ProductForm';
@@ -81,13 +81,14 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [editando, setEditando] = useState<Producto | null>(null);
   const [creandoNuevo, setCreandoNuevo] = useState(false);
   const [vista, setVista] = useState<Vista>('productos');
+  const [codigoPedido, setCodigoPedido] = useState<string | null>(null);
   const [pagina, setPagina] = useState(1);
   const [filtroPedido, setFiltroPedido] = useState<FiltroPedido>('todos');
   const [mostrarCuenta, setMostrarCuenta] = useState(false);
   const [paginaPedidos, setPaginaPedidos] = useState(1);
   const [recargarPedidos, setRecargarPedidos] = useState(0);
   const [resultadoPedidos, setResultadoPedidos] = useState<{ clave: string; pedidos: Pedido[]; total: number; error?: string }>();
-  const clavePedidos = `${filtroPedido}:${paginaPedidos}:${recargarPedidos}`;
+  const clavePedidos = `${filtroPedido}:${paginaPedidos}:${recargarPedidos}:${codigoPedido ?? ''}`;
   const cargandoPedidos = resultadoPedidos?.clave !== clavePedidos;
   const pedidos = cargandoPedidos ? [] : resultadoPedidos.pedidos;
   const totalPedidos = cargandoPedidos ? 0 : resultadoPedidos.total;
@@ -103,11 +104,27 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const primeraConsultaNotificaciones = useRef(true);
   const codigosNotificados = useRef(new Set<string>());
   const panelNotificaciones = useRef<HTMLDivElement>(null);
+  const pedidoAbierto = useRef<HTMLElement>(null);
+  const ultimoPedidoEnfocado = useRef<string | null>(null);
+
+  const enfocarPedido = useCallback(() => {
+    pedidoAbierto.current?.focus({ preventScroll: true });
+    pedidoAbierto.current?.scrollIntoView({ block: 'start' });
+  }, []);
+
+  const abrirPedido = useCallback((codigo: string) => {
+    setNotificacionesAbiertas(false);
+    const hash = `#pedidos?codigo=${encodeURIComponent(codigo)}`;
+    if (window.location.hash === hash) enfocarPedido();
+    else window.location.hash = hash;
+  }, [enfocarPedido]);
 
   useEffect(() => {
     function sincronizarVista() {
-      const valor = window.location.hash.slice(1);
+      const [valor, parametros] = window.location.hash.slice(1).split('?', 2);
       setVista(VISTAS.find((seccion) => seccion === valor) ?? 'productos');
+      const codigo = valor === 'pedidos' ? new URLSearchParams(parametros).get('codigo') : null;
+      setCodigoPedido(codigo);
     }
     sincronizarVista();
     window.addEventListener('hashchange', sincronizarVista);
@@ -182,7 +199,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
             });
             notificacion.onclick = () => {
               window.focus();
-              window.location.hash = 'pedidos';
+              abrirPedido(pedido.codigo_publico);
               notificacion.close();
             };
           }
@@ -206,7 +223,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
       window.clearInterval(intervalo);
       document.removeEventListener('visibilitychange', alVolver);
     };
-  }, [desdeNotificaciones]);
+  }, [desdeNotificaciones, abrirPedido]);
 
   useEffect(() => {
     if (!notificacionesAbiertas) return;
@@ -229,14 +246,17 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     const controller = new AbortController();
     async function cargarPedidos() {
       try {
-        const res = await adminFetch(`/api/pedidos?estado=${filtroPedido}&pagina=${paginaPedidos}`, {
+        const params = codigoPedido
+          ? new URLSearchParams({ codigo: codigoPedido })
+          : new URLSearchParams({ estado: filtroPedido, pagina: String(paginaPedidos) });
+        const res = await adminFetch(`/api/pedidos?${params}`, {
           method: 'GET', signal: controller.signal
         });
         if (!res.ok) throw new Error('No se pudieron cargar los pedidos.');
         const data = await res.json();
         if (controller.signal.aborted) return;
         const ultimaPagina = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
-        if (paginaPedidos > ultimaPagina) {
+        if (!codigoPedido && paginaPedidos > ultimaPagina) {
           setPaginaPedidos(ultimaPagina);
           return;
         }
@@ -247,7 +267,16 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     }
     cargarPedidos();
     return () => controller.abort();
-  }, [vista, filtroPedido, paginaPedidos, clavePedidos]);
+  }, [vista, filtroPedido, paginaPedidos, clavePedidos, codigoPedido]);
+
+  useEffect(() => {
+    if (!codigoPedido) {
+      ultimoPedidoEnfocado.current = null;
+    } else if (pedidoAbierto.current && ultimoPedidoEnfocado.current !== codigoPedido) {
+      ultimoPedidoEnfocado.current = codigoPedido;
+      enfocarPedido();
+    }
+  }, [codigoPedido, cargandoPedidos, enfocarPedido]);
 
   const publicables = useMemo(() => productos.filter((producto) => producto.visible && lineaProducto(producto) === lineaDestacados), [productos, lineaDestacados]);
   const destacados = destacadosDeLinea(featured, lineaDestacados, publicables);
@@ -504,12 +533,20 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                   {resumenNotificaciones?.ultimos.length ? (
                     <ul className="max-h-64 space-y-1 overflow-y-auto">
                       {resumenNotificaciones.ultimos.map((pedido) => (
-                        <li key={pedido.codigo_publico} className="rounded-lg px-2 py-2 hover:bg-crema/50">
-                          <div className="flex items-baseline justify-between gap-3 text-sm">
-                            <span className="font-semibold">{pedido.codigo_publico}</span>
-                            <span className="shrink-0 tabular-nums">{formatoCLP.format(pedido.total)}</span>
-                          </div>
-                          <p className="truncate text-xs text-verde-noche/65">{pedido.cliente_nombre || 'Cliente'} · {new Date(pedido.created_at).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago' })}</p>
+                        <li key={pedido.codigo_publico}>
+                          <a href={`#pedidos?codigo=${encodeURIComponent(pedido.codigo_publico)}`}
+                            aria-label={`Abrir pedido ${pedido.codigo_publico}`}
+                            onClick={() => {
+                              setNotificacionesAbiertas(false);
+                              if (codigoPedido === pedido.codigo_publico) enfocarPedido();
+                            }}
+                            className="block rounded-lg px-2 py-2 hover:bg-crema/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-verde">
+                            <div className="flex items-baseline justify-between gap-3 text-sm">
+                              <span className="font-semibold">{pedido.codigo_publico}</span>
+                              <span className="shrink-0 tabular-nums">{formatoCLP.format(pedido.total)}</span>
+                            </div>
+                            <p className="truncate text-xs text-verde-noche/65">{pedido.cliente_nombre || 'Cliente'} · {new Date(pedido.created_at).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago' })}</p>
+                          </a>
                         </li>
                       ))}
                     </ul>
@@ -799,28 +836,36 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                 {mostrarCuenta && <TransferenciaEditor />}
               </details>
               <div className="mb-4 flex flex-wrap items-end gap-3">
-                <label className="text-sm font-medium">
+                {codigoPedido ? (
+                  <a href="#pedidos" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-verde-noche/20 bg-white px-3 text-sm font-semibold">
+                    <AdminIcon name="izquierda" /> Volver a la lista de pedidos
+                  </a>
+                ) : <label className="text-sm font-medium">
                   Estado del pedido
                   <select value={filtroPedido} onChange={(event) => { setFiltroPedido(event.target.value as FiltroPedido); setPaginaPedidos(1); }}
                     className="mt-1 block min-h-11 rounded-lg border border-verde-noche/20 bg-white px-3">
                     {Object.entries(ESTADOS_PEDIDO).map(([estado, nombre]) => <option key={estado} value={estado}>{nombre}</option>)}
                   </select>
-                </label>
+                </label>}
                 <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-verde-noche/20 bg-white px-3 text-sm font-semibold"
                   onClick={() => setRecargarPedidos((valor) => valor + 1)}><AdminIcon name="recargar" /> Actualizar</button>
               </div>
               {errorPedidos ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">{errorPedidos}</p>
                 : cargandoPedidos ? <p role="status" className="p-4 text-sm">Cargando pedidos…</p>
-                : pedidos.length === 0 ? <p className="rounded-lg border border-verde-noche/10 bg-white p-6 text-sm">No hay pedidos con este filtro.</p>
+                : pedidos.length === 0 ? <p role="status" className="rounded-lg border border-verde-noche/10 bg-white p-6 text-sm">
+                  {codigoPedido ? 'No encontramos ese pedido.' : 'No hay pedidos con este filtro.'}
+                </p>
                 : (
                   <>
-                    <div className="grid gap-4 xl:grid-cols-2">
+                    <div className={codigoPedido ? 'max-w-3xl' : 'grid gap-4 xl:grid-cols-2'}>
                       {pedidos.map((ped) => {
                         const sinRevisar = !ped.revisado_at && !ped.eliminado_at;
                         const requiereRevision = ped.pago_estado === 'revision';
                         const enPapelera = Boolean(ped.eliminado_at);
                         return (
-                        <article key={ped.id} className={`relative min-w-0 rounded-xl border bg-white p-4 transition-shadow ${requiereRevision
+                        <article key={ped.id} ref={codigoPedido ? pedidoAbierto : undefined} tabIndex={codigoPedido ? -1 : undefined}
+                          aria-label={`Pedido ${ped.codigo_publico}`}
+                          className={`relative min-w-0 scroll-mt-40 rounded-xl border bg-white p-4 transition-shadow ${requiereRevision
                           ? 'border-amber-400 ring-2 ring-amber-300/35 shadow-[0_0_26px_rgba(245,158,11,0.18)]'
                           : sinRevisar
                             ? 'border-verde ring-2 ring-verde/20 shadow-[0_0_24px_rgba(88,129,87,0.22)]'
@@ -833,9 +878,9 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                                 {requiereRevision && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-950">Revisión urgente</span>}
                               </div>
                               <p className="text-xs text-verde-noche/75">{new Date(ped.created_at).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Santiago' })}</p>
-                              {ped.eliminado_at && <p className="mt-1 text-xs font-medium text-red-700">Retirado el {new Date(ped.eliminado_at).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' })}. {filtroPedido === 'archivo' ? 'Disponible en el archivo.' : 'Se moverá al archivo a los 30 días.'}</p>}
+                              {ped.eliminado_at && <p className="mt-1 text-xs font-medium text-red-700">Retirado el {new Date(ped.eliminado_at).toLocaleDateString('es-CL', { timeZone: 'America/Santiago' })}. {codigoPedido ? '' : filtroPedido === 'archivo' ? 'Disponible en el archivo.' : 'Se moverá al archivo a los 30 días.'}</p>}
                             </div>
-                            <span className="rounded-full bg-crema/60 px-2.5 py-1 text-xs font-semibold capitalize">{enPapelera ? (filtroPedido === 'archivo' ? 'Archivado' : 'En papelera') : ped.despachado_at ? 'Despachado' : ped.estado}</span>
+                            <span className="rounded-full bg-crema/60 px-2.5 py-1 text-xs font-semibold capitalize">{enPapelera ? (codigoPedido ? 'Retirado' : filtroPedido === 'archivo' ? 'Archivado' : 'En papelera') : ped.despachado_at ? 'Despachado' : ped.estado}</span>
                           </div>
                           <dl className="space-y-1 break-words text-sm">
                             <div><dt className="inline font-semibold">Cliente: </dt><dd className="inline">{ped.cliente_nombre || 'Sin nombre'}</dd></div>
@@ -948,7 +993,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                         );
                       })}
                     </div>
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+                    {!codigoPedido && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
                       <p>{totalPedidos} {totalPedidos === 1 ? 'pedido' : 'pedidos'} · Página {paginaPedidos} de {Math.ceil(totalPedidos / PAGE_SIZE)}</p>
                       <div className="flex gap-2">
                         <button disabled={paginaPedidos === 1} onClick={() => setPaginaPedidos((valor) => valor - 1)}
@@ -956,7 +1001,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                         <button disabled={paginaPedidos * PAGE_SIZE >= totalPedidos} onClick={() => setPaginaPedidos((valor) => valor + 1)}
                           className="min-h-10 rounded-lg border bg-white px-3 disabled:opacity-40">Siguiente</button>
                       </div>
-                    </div>
+                    </div>}
                   </>
                 )}
             </section>

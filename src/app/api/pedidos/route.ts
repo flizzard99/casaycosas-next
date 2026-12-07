@@ -2,7 +2,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getPedidosAdmin } from '@/lib/db';
+import { codigoPedidoValido, getPedidosAdmin } from '@/lib/db';
 import { verifySessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
 
 export async function GET(req: NextRequest) {
@@ -18,7 +18,11 @@ export async function GET(req: NextRequest) {
     if (!Number.isSafeInteger(pagina) || pagina < 1 || pagina > 100000) {
       return NextResponse.json({ error: 'Página inválida' }, { status: 400 });
     }
-    const resultado = await getPedidosAdmin(filtro, pagina);
+    const codigo = req.nextUrl.searchParams.get('codigo')?.trim().toUpperCase();
+    if (codigo !== undefined && !codigoPedidoValido(codigo)) {
+      return NextResponse.json({ error: 'Código de pedido inválido.' }, { status: 400 });
+    }
+    const resultado = await getPedidosAdmin(filtro, codigo ? 1 : pagina, codigo);
     return NextResponse.json(resultado, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (e: unknown) {
     console.error('[API Error] getPedidos:', e);
