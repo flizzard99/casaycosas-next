@@ -49,6 +49,7 @@ export type OrdenSubcategorias = Partial<Record<Linea, Record<string, string[]>>
 
 export type Config = {
   categoryOrder: string[];
+  ordenCategorias?: Partial<Record<Linea, string[]>>;
   ordenSubcategorias?: OrdenSubcategorias;
   featured: FeaturedConfig;
   featuredByLine: Partial<Record<Linea, FeaturedConfig>>;

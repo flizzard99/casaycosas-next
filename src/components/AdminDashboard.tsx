@@ -11,7 +11,7 @@ import Image from 'next/image';
 import ProductForm from './ProductForm';
 import DisenoEditor from './DisenoEditor';
 import PrecioProducto from './PrecioProducto';
-import CategoryOrderEditor, { SubcategoryOrderEditor } from './CategoryOrderEditor';
+import CategoryOrderEditor from './CategoryOrderEditor';
 import FeaturedEditor from './FeaturedEditor';
 import TransferenciaEditor from './TransferenciaEditor';
 import type { Producto, FeaturedConfig, Config, OrdenSubcategorias } from '@/lib/types';
@@ -70,6 +70,7 @@ const claseFiltro = 'min-h-10 w-full rounded-lg px-2 text-left text-sm hover:bg-
 export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [productos, setProductos] = useState<Producto[]>([]);
   const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
+  const [ordenCategorias, setOrdenCategorias] = useState<NonNullable<Config['ordenCategorias']>>({});
   const [ordenSubcategorias, setOrdenSubcategorias] = useState<OrdenSubcategorias>({});
   const [diseno, setDiseno] = useState<Config['diseno']>({});
   const [featured, setFeatured] = useState(FEATURED_DEFAULT);
@@ -139,6 +140,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
         const [lista, config] = await Promise.all([resProductos.json(), resConfig.json()]);
         setProductos(lista);
         setCategoryOrder(config.categoryOrder || []);
+        setOrdenCategorias(config.ordenCategorias ?? {});
         setOrdenSubcategorias(config.ordenSubcategorias ?? {});
         setFeatured({ featured: config.featured ?? FEATURED_DEFAULT.featured, featuredByLine: config.featuredByLine ?? {} });
         setDiseno(config.diseno ?? {});
@@ -1020,11 +1022,11 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
           )}
 
           {vista === 'categorias' && !cargando && !errorCatalogo && (
-            <div className="grid max-w-5xl items-start gap-6 lg:grid-cols-2">
-              <CategoryOrderEditor categorias={GRUPOS_PUBLICOS} ordenInicial={categoryOrder} onGuardado={setCategoryOrder} />
-              <SubcategoryOrderEditor productos={productos} orden={ordenSubcategorias} onGuardado={(linea, grupo, orden) =>
+            <CategoryOrderEditor productos={productos} ordenAnterior={categoryOrder} ordenCategorias={ordenCategorias}
+              ordenSubcategorias={ordenSubcategorias}
+              onGuardarCategorias={(linea, orden) => setOrdenCategorias(prev => ({ ...prev, [linea]: orden }))}
+              onGuardarSubcategorias={(linea, grupo, orden) =>
                 setOrdenSubcategorias(prev => ({ ...prev, [linea]: { ...prev[linea], [grupo]: orden } }))} />
-            </div>
           )}
 
           {/* Destacados */}

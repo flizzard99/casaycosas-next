@@ -1079,11 +1079,12 @@ export async function eliminarImagen(id: number, index: number): Promise<Product
 
 export async function getConfig(): Promise<Config> {
   await ensureSchema();
-  const { rows } = await getPool().query("SELECT key, value FROM config WHERE key IN ('category_order', 'subcategory_order', 'featured', 'featured_by_line', 'diseno')");
+  const { rows } = await getPool().query("SELECT key, value FROM config WHERE key IN ('category_order', 'category_order_by_line', 'subcategory_order', 'featured', 'featured_by_line', 'diseno')");
   const config = Object.fromEntries(rows.map(({ key, value }) => [key, value]));
   const featured = config.featured;
   return {
     categoryOrder: config.category_order ?? [],
+    ordenCategorias: config.category_order_by_line ?? {},
     ordenSubcategorias: config.subcategory_order ?? {},
     diseno: config.diseno ?? {},
     featured: {
@@ -1105,6 +1106,7 @@ export async function saveDisenoSeccion(linea: Linea, diseno: DisenoSeccion) {
 
 export async function saveConfig(cambios: {
   categoryOrder?: string[];
+  categorias?: { linea: Linea; orden: string[] };
   subcategorias?: { linea: Linea; grupo: string; orden: string[] };
   destacados?: { linea: Linea; config: FeaturedConfig };
 }): Promise<void> {
@@ -1118,6 +1120,14 @@ export async function saveConfig(cambios: {
         `INSERT INTO config (key, value) VALUES ('category_order', $1::jsonb)
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
         [JSON.stringify(cambios.categoryOrder)]
+      );
+    }
+    if (cambios.categorias) {
+      const { linea, orden } = cambios.categorias;
+      await client.query(
+        `INSERT INTO config (key, value) VALUES ('category_order_by_line', jsonb_build_object($1::text, $2::jsonb))
+         ON CONFLICT (key) DO UPDATE SET value = config.value || EXCLUDED.value`,
+        [linea, JSON.stringify(orden)]
       );
     }
     if (cambios.subcategorias) {

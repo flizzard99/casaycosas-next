@@ -41,6 +41,15 @@ export async function PUT(req: NextRequest) {
       }
       cambios.categoryOrder = body.categoryOrder;
     }
+    if (body.categorias !== undefined) {
+      const { linea, orden } = body.categorias ?? {};
+      if (typeof linea !== 'string' || !Object.hasOwn(LINEAS, linea) || !Array.isArray(orden) ||
+        orden.some((grupo: unknown) => !LINEAS[linea as Linea].grupos.some(opcion => opcion === grupo)) ||
+        new Set(orden).size !== orden.length) {
+        return NextResponse.json({ error: 'Orden de categorías inválido para esta sección.' }, { status: 400 });
+      }
+      cambios.categorias = { linea: linea as Linea, orden };
+    }
     if (body.subcategorias !== undefined) {
       const { linea, grupo, orden } = body.subcategorias ?? {};
       if (typeof linea !== 'string' || !Object.hasOwn(LINEAS, linea) ||
@@ -71,13 +80,13 @@ export async function PUT(req: NextRequest) {
       };
     }
 
-    if (!cambios.categoryOrder && !cambios.subcategorias && !cambios.destacados) {
+    if (!cambios.categoryOrder && !cambios.categorias && !cambios.subcategorias && !cambios.destacados) {
       return NextResponse.json({ error: 'No hay cambios de configuración para guardar.' }, { status: 400 });
     }
     await saveConfig(cambios);
     if (cambios.categoryOrder) revalidarCatalogo();
     else {
-      const lineas = new Set([cambios.destacados?.linea, cambios.subcategorias?.linea]);
+      const lineas = new Set([cambios.destacados?.linea, cambios.categorias?.linea, cambios.subcategorias?.linea]);
       for (const linea of lineas) if (linea) revalidatePath(LINEAS[linea].href);
     }
     return NextResponse.json({ ok: true });
