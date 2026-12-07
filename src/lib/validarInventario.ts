@@ -1,4 +1,4 @@
-import { categoriaDefinida, claveSubcategoria, LINEAS, normalizarBusqueda } from './lineas';
+import { categoriaDefinida, errorNombreCategoria, LINEAS, normalizarBusqueda, type Linea } from './lineas';
 import type { Variante } from './types';
 
 export const esVarianteId = (id: unknown): id is string =>
@@ -14,12 +14,9 @@ export function validarInventario(data: Record<string, unknown>) {
     if (typeof data.lineaCategoria !== 'string' || !Object.hasOwn(LINEAS, data.lineaCategoria) ||
       typeof data.category !== 'string') return 'Selecciona la sección de la categoría.';
     const nombre = data.category.trim().replace(/\s+/g, ' ');
-    if (!nombre || nombre.length > 80 || !/[\p{L}\p{N}]/u.test(nombre) || claveSubcategoria(nombre) === 'ofertas') {
-      return 'Ingresa un nombre de categoría válido, de hasta 80 caracteres. Ofertas es un filtro reservado.';
-    }
-    const registrada = categoriaDefinida(nombre);
-    if (registrada && registrada.linea !== data.lineaCategoria) return 'Esta categoría pertenece a otra sección.';
-    data.category = registrada?.grupo ?? nombre;
+    const error = errorNombreCategoria(nombre, data.lineaCategoria as Linea);
+    if (error) return error;
+    data.category = categoriaDefinida(nombre)?.grupo ?? nombre;
   }
   const precio = data.price ?? 0;
   const oferta = data.precioOferta;

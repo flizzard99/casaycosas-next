@@ -86,6 +86,13 @@ export function categoriaDefinida(categoria: string) {
   return null;
 }
 
+export function errorNombreCategoria(nombre: string, linea: Linea) {
+  if (claveSubcategoria(nombre) === 'ofertas') return 'Ofertas es un filtro reservado. Elige otro nombre.';
+  if (!/[\p{L}\p{N}]/u.test(nombre) || nombre.length > 80) return 'Ingresa un nombre de hasta 80 caracteres.';
+  const registrada = categoriaDefinida(nombre);
+  if (registrada && registrada.linea !== linea) return `${registrada.grupo} pertenece a ${LINEAS[registrada.linea].nombre}.`;
+}
+
 export function lineaProducto(producto: ProductoDeLinea): Linea {
   if (producto.remate) return 'remate';
   if (producto.lineaCategoria) return producto.lineaCategoria;
