@@ -1,10 +1,10 @@
 import { Pool } from 'pg';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { categoriaDefinida, type Linea } from './lineas';
+import { categoriaDefinida, requiereNombrePersonalizado, type Linea } from './lineas';
 import { MAX_DESTACADOS, TITULO_DESTACADOS } from './destacados';
 import { nombreConVariante } from './variantes';
 import { precioActual, precioComprable } from './precios';
-import { ENVIO_CHILE, MARGEN_CONFIRMACION_TARJETA_MINUTOS, TRANSFERENCIA_RESERVA_HORAS, type DatosTransferencia, type MetodoPago } from './checkout';
+import { claveArticulo, ENVIO_CHILE, MARGEN_CONFIRMACION_TARJETA_MINUTOS, TRANSFERENCIA_RESERVA_HORAS, type DatosTransferencia, type ItemCompra, type MetodoPago } from './checkout';
 import type { Config, DisenoSeccion, FeaturedConfig, Producto, ProductoInput, Variante } from './types';
 import { MAX_PRODUCT_IMAGES } from './uploadLimits';
 import { esquemaOperacion, type CorreoPedido, type DocumentoPedido, type EventoCorreo } from './esquemaOperacion';
@@ -329,14 +329,13 @@ type Compra = { referencia: string; despacho: DespachoPedido | null; totalEspera
   { metodo: 'tarjeta'; transferencia: null } | { metodo: 'transferencia'; transferencia: DatosTransferencia }
 );
 
-export type ItemCompra = { id: number; qty: number; varianteId?: string };
-
 export type PedidoItem = {
   variante_id?: string | null;
   producto_id: number;
   nombre: string;
   qty: number;
   precio: number;
+  nombre_personalizado?: string | null;
 };
 
 export type EstadoPedido = 'pendiente' | 'confirmado' | 'cancelado' | 'expirado';
@@ -413,6 +412,7 @@ async function initializePedidosSchema() {
         precio INTEGER DEFAULT 0
       );
       ALTER TABLE pedido_items ADD COLUMN IF NOT EXISTS variante_id UUID;
+      ALTER TABLE pedido_items ADD COLUMN IF NOT EXISTS nombre_personalizado TEXT;
       ALTER TABLE pedidos ENABLE ROW LEVEL SECURITY;
       ALTER TABLE pedido_items ENABLE ROW LEVEL SECURITY;
       CREATE TABLE IF NOT EXISTS config_transferencia (
@@ -660,7 +660,7 @@ export async function saveDatosTransferencia(datos: DatosTransferencia) {
 
 async function leerItems(db: Pick<Pool, 'query'>, id: number): Promise<PedidoItem[]> {
   const result = await db.query(
-    'SELECT producto_id, nombre, qty, precio, variante_id FROM pedido_items WHERE pedido_id = $1 ORDER BY id',
+    'SELECT producto_id, nombre, qty, precio, variante_id, nombre_personalizado FROM pedido_items WHERE pedido_id = $1 ORDER BY id',
     [id]
   );
   return result.rows;
@@ -682,8 +682,11 @@ export async function crearPedido(items: ItemCompra[], clienteNombre: string, cl
       const row = existente.rows[0];
       if (row.eliminado_at || ['cancelado', 'expirado'].includes(row.estado)) throw new Error('La reserva terminó. Inicia una compra nueva.');
       const detalle = await leerItems(client, row.id);
+      const cantidades = new Map(detalle.map(linea => [claveArticulo({
+        id: linea.producto_id, varianteId: linea.variante_id ?? undefined, nombrePersonalizado: linea.nombre_personalizado ?? undefined
+      }), linea.qty]));
       if (row.total !== compra.totalEsperado || row.metodo_pago !== compra.metodo || detalle.length !== items.length ||
-          !items.every((item) => detalle.some((linea) => linea.producto_id === item.id && linea.qty === item.qty && (linea.variante_id ?? undefined) === item.varianteId)) ||
+          !items.every((item) => cantidades.get(claveArticulo(item)) === item.qty) ||
           row.cliente_nombre !== clienteNombre || row.cliente_whatsapp !== clienteWhatsapp || row.cliente_email !== clienteEmail ||
           row.sin_envio !== sinEnvio || row.despacho?.region !== compra.despacho?.region || row.despacho?.comuna !== compra.despacho?.comuna ||
           row.despacho?.direccion !== compra.despacho?.direccion || (row.despacho?.nota ?? '') !== (compra.despacho?.nota ?? '')) {
@@ -697,11 +700,18 @@ export async function crearPedido(items: ItemCompra[], clienteNombre: string, cl
     const itemsDetalle: PedidoItem[] = [];
 
     for (const item of [...items].sort((a, b) => a.id - b.id)) {
-      const res = await client.query('SELECT id, name, price, precio_oferta, stock, variantes FROM productos WHERE id = $1 AND visible IS TRUE FOR UPDATE', [item.id]);
+      const res = await client.query('SELECT id, name, category, linea_categoria, remate, price, precio_oferta, stock, variantes FROM productos WHERE id = $1 AND visible IS TRUE FOR UPDATE', [item.id]);
       const p = res.rows[0];
       if (!p) throw new Error(`Producto ${item.id} no encontrado`);
       const precio = precioActual({ price: p.price, precioOferta: p.precio_oferta });
       if (!precioComprable(precio)) throw new Error(`Producto sin precio de venta: «${p.name}». Quítalo del carrito para continuar.`);
+      const personalizable = requiereNombrePersonalizado({ name: p.name, category: p.category, lineaCategoria: p.linea_categoria ?? undefined, remate: p.remate });
+      if (personalizable && !item.nombrePersonalizado) {
+        throw new Error(`Ingresa el nombre para personalizar «${p.name}» desde su ficha. Quita la unidad sin nombre del carrito.`);
+      }
+      if (!personalizable && item.nombrePersonalizado) {
+        throw new Error(`Este producto no admite personalización: «${p.name}». Quítalo del carrito y vuelve a agregarlo.`);
+      }
       const variantes: Variante[] = p.variantes;
       const variante = variantes.find((v) => v.id === item.varianteId);
       if ((variantes.length > 0 || item.varianteId) && !variante) {
@@ -711,7 +721,7 @@ export async function crearPedido(items: ItemCompra[], clienteNombre: string, cl
       const nombre = nombreConVariante(p.name, variante);
       if (stock < item.qty) throw new Error(`Stock insuficiente para "${nombre}" (disponible: ${stock})`);
       total += precio * item.qty;
-      itemsDetalle.push({ producto_id: p.id, nombre, qty: item.qty, precio, variante_id: variante?.id ?? null });
+      itemsDetalle.push({ producto_id: p.id, nombre, qty: item.qty, precio, variante_id: variante?.id ?? null, nombre_personalizado: item.nombrePersonalizado ?? null });
       const actualizadas = variantes.map((v) => v.id === variante?.id ? { ...v, stock: v.stock - item.qty } : v);
       await client.query('UPDATE productos SET stock = stock - $1, variantes = $3::jsonb WHERE id = $2',
         [item.qty, p.id, JSON.stringify(actualizadas)]);
@@ -738,8 +748,8 @@ export async function crearPedido(items: ItemCompra[], clienteNombre: string, cl
 
     for (const item of itemsDetalle) {
       await client.query(
-        `INSERT INTO pedido_items (pedido_id, producto_id, nombre, qty, precio, variante_id) VALUES ($1, $2, $3, $4, $5, $6)`,
-        [pedidoId, item.producto_id, item.nombre, item.qty, item.precio, item.variante_id]
+        `INSERT INTO pedido_items (pedido_id, producto_id, nombre, qty, precio, variante_id, nombre_personalizado) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [pedidoId, item.producto_id, item.nombre, item.qty, item.precio, item.variante_id, item.nombre_personalizado]
       );
     }
 
@@ -770,7 +780,8 @@ export async function getPedidosAdmin(estado: EstadoPedido | 'revision' | 'sin_r
       SELECT p.*, COALESCE(detalle.items, '[]'::json) AS items, COALESCE(avisos.correos, '[]'::json) AS correos
       FROM (SELECT p.* FROM pedidos p WHERE ${filtro} ORDER BY p.created_at DESC, p.id DESC LIMIT 24 OFFSET $3) p
       LEFT JOIN LATERAL (
-        SELECT json_agg(json_build_object('producto_id', producto_id, 'nombre', nombre, 'qty', qty, 'precio', precio, 'variante_id', variante_id) ORDER BY id) AS items
+          SELECT json_agg(json_build_object('producto_id', producto_id, 'nombre', nombre, 'qty', qty, 'precio', precio,
+            'variante_id', variante_id, 'nombre_personalizado', nombre_personalizado) ORDER BY id) AS items
         FROM pedido_items WHERE pedido_id = p.id
       ) detalle ON true
       LEFT JOIN LATERAL (

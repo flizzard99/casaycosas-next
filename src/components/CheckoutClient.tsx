@@ -2,9 +2,9 @@
 
 import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { claveCarrito, useCart } from '@/context/CartContext';
+import { articulosParaCompra, useCart } from '@/context/CartContext';
 import { REGIONES_CHILE } from '@/lib/geografiaChile';
-import { ENVIO_CHILE, type MetodoPago } from '@/lib/checkout';
+import { claveArticulo, ENVIO_CHILE, type MetodoPago } from '@/lib/checkout';
 import { tienda } from '@/lib/config';
 
 const clp = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP' });
@@ -33,7 +33,7 @@ export default function CheckoutClient({ tarjeta, transferencia }: { tarjeta: bo
     event.preventDefault();
     if (procesando || !items.length || subtotal < 1) return;
     const datos = Object.fromEntries(new FormData(event.currentTarget));
-    const productos = items.map(({ id, qty, varianteId }) => ({ id, qty, varianteId }));
+    const productos = articulosParaCompra(items);
     const clave = JSON.stringify({ datos: { ...datos, aceptaTerminos }, conEnvio, metodoPago, productos, total });
     setProcesando(true);
     setError('');
@@ -140,11 +140,12 @@ export default function CheckoutClient({ tarjeta, transferencia }: { tarjeta: bo
         <h2 id="resumen-compra" className="font-semibold">Resumen de tu compra</h2>
         <ul className="my-4 space-y-2 text-sm">
           {items.map((item) => (
-            <li key={claveCarrito(item)} className="flex justify-between gap-3">
-              <div>
+            <li key={claveArticulo(item)} className="flex justify-between gap-3">
+              <div className="min-w-0">
                 <span>{item.qty} × {item.name}</span>
-                <button type="button" onClick={() => removeItem(item.id, item.varianteId)} disabled={procesando}
-                  aria-label={`Quitar ${item.name} del carrito`} className="shop-muted mt-1 block min-h-8 text-xs underline disabled:opacity-50">
+                {item.nombrePersonalizado && <p className="shop-muted break-words text-xs">Nombre: {item.nombrePersonalizado}</p>}
+                <button type="button" onClick={() => removeItem(item)} disabled={procesando}
+                  aria-label={`Quitar ${item.name}${item.nombrePersonalizado ? ` para ${item.nombrePersonalizado}` : ''} del carrito`} className="shop-muted mt-1 block min-h-8 text-xs underline disabled:opacity-50">
                   Quitar
                 </button>
               </div>

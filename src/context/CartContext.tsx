@@ -2,22 +2,20 @@
 
 import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
 import { precioComprable } from '@/lib/precios';
+import { claveArticulo, type ItemCompra } from '@/lib/checkout';
 
-export type CartItem = {
-  id: number;
+export type CartItem = ItemCompra & {
   name: string;
   price: number;
   image_url: string;
-  qty: number;
   stock?: number;
-  varianteId?: string;
 };
 
 type CartContextType = {
   items: CartItem[];
   addItem: (item: Omit<CartItem, 'qty'>, qty?: number) => void;
-  removeItem: (id: number, varianteId?: string) => void;
-  updateQty: (id: number, qty: number, varianteId?: string) => void;
+  removeItem: (item: Omit<ItemCompra, 'qty'>) => void;
+  updateQty: (item: Omit<ItemCompra, 'qty'>, qty: number) => void;
   clear: () => void;
   total: number;
   count: number;
@@ -27,7 +25,13 @@ type CartContextType = {
   close: () => void;
 };
 
-export const claveCarrito = (item: Pick<CartItem, 'id' | 'varianteId'>) => `${item.id}:${item.varianteId ?? ''}`;
+export function cantidadReservadaEnCarrito(items: CartItem[], articulo: Pick<CartItem, 'id' | 'varianteId'>) {
+  return items.reduce((total, item) => item.id === articulo.id && item.varianteId === articulo.varianteId ? total + item.qty : total, 0);
+}
+
+export function articulosParaCompra(items: CartItem[]): ItemCompra[] {
+  return items.map(({ id, qty, varianteId, nombrePersonalizado }) => ({ id, qty, varianteId, nombrePersonalizado }));
+}
 
 const CartContext = createContext<CartContextType | null>(null);
 const STORAGE_KEY = 'casaycosas_cart';
@@ -62,27 +66,29 @@ export function CartProvider({ children }: { children: ReactNode }) {
   function addItem(item: Omit<CartItem, 'qty'>, qty = 1) {
     if (!precioComprable(item.price)) return;
     setItems((prev) => {
-      const clave = claveCarrito(item);
-      const existente = prev.find((p) => claveCarrito(p) === clave);
-      const maxStock = item.stock ?? Infinity;
+      const clave = claveArticulo(item);
+      const existente = prev.find((p) => claveArticulo(p) === clave);
+      const disponible = Math.max(0, (item.stock ?? Infinity) - cantidadReservadaEnCarrito(prev, item));
+      if (!disponible) return prev;
       if (existente) {
-        const newQty = Math.min(existente.qty + qty, maxStock);
-        return prev.map((p) => (claveCarrito(p) === clave ? { ...p, ...item, qty: newQty } : p));
+        const newQty = existente.qty + Math.min(qty, disponible);
+        return prev.map((p) => (claveArticulo(p) === clave ? { ...p, ...item, qty: newQty } : p));
       }
-      return [...prev, { ...item, qty: Math.min(qty, maxStock) }];
+      return [...prev, { ...item, qty: Math.min(qty, disponible) }];
     });
   }
 
-  function removeItem(id: number, varianteId?: string) {
-    setItems((prev) => prev.filter((p) => claveCarrito(p) !== claveCarrito({ id, varianteId })));
+  function removeItem(item: Omit<ItemCompra, 'qty'>) {
+    setItems((prev) => prev.filter((p) => claveArticulo(p) !== claveArticulo(item)));
   }
 
-  function updateQty(id: number, qty: number, varianteId?: string) {
-    if (qty <= 0) return removeItem(id, varianteId);
+  function updateQty(item: Omit<ItemCompra, 'qty'>, qty: number) {
+    if (qty <= 0) return removeItem(item);
     setItems((prev) =>
       prev.map((p) => {
-        if (claveCarrito(p) !== claveCarrito({ id, varianteId })) return p;
-        const maxStock = p.stock ?? Infinity;
+        if (claveArticulo(p) !== claveArticulo(item)) return p;
+        const disponible = Math.max(0, (p.stock ?? Infinity) - cantidadReservadaEnCarrito(prev, p));
+        const maxStock = p.qty + disponible;
         return { ...p, qty: Math.min(qty, maxStock) };
       })
     );

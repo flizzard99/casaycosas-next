@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import type { PedidoPublico } from '@/lib/db';
 import { tienda } from '@/lib/config';
-import { useCart } from '@/context/CartContext';
+import { articulosParaCompra, useCart } from '@/context/CartContext';
 import { CAMPOS_TRANSFERENCIA, ENVIO_CHILE, TRANSFERENCIA_RESERVA_HORAS } from '@/lib/checkout';
 import { formatoCLP } from '@/lib/precios';
 
@@ -101,7 +101,7 @@ export default function PedidoEstadoClient({ pedidoInicial, referencia, retornoP
     try {
       const pendiente = JSON.parse(sessionStorage.getItem('cyc-pago') || 'null');
       if (pendiente?.referencia !== referencia) return;
-      const actual = items.map(({ id, qty, varianteId }) => ({ id, qty, varianteId }));
+      const actual = articulosParaCompra(items);
       if (JSON.stringify(actual) === JSON.stringify(pendiente.productos)) clear();
       sessionStorage.removeItem('cyc-pago');
     } catch {
@@ -152,7 +152,10 @@ export default function PedidoEstadoClient({ pedidoInicial, referencia, retornoP
               <li key={i} className="flex items-baseline justify-between gap-3 py-3 text-sm sm:text-base">
                 <div className="flex min-w-0 items-baseline gap-3">
                   <span className="shrink-0 tabular-nums shop-muted">{item.qty} ×</span>
-                  <span className="min-w-0 break-words">{item.nombre}</span>
+                  <div className="min-w-0 break-words">
+                    <span>{item.nombre}</span>
+                    {item.nombre_personalizado && <p className="shop-muted text-xs">Nombre: {item.nombre_personalizado}</p>}
+                  </div>
                 </div>
                 <span className="shrink-0 tabular-nums">{formatoCLP.format(item.precio * item.qty)}</span>
               </li>

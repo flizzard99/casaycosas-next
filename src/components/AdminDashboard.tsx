@@ -926,7 +926,11 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                           <ul className="my-3 space-y-1 border-t border-verde-noche/10 pt-3 text-sm">
                             {ped.items.map((item, idx) => (
                               <li className="flex justify-between gap-3" key={idx}>
-                                <span>{item.qty} × {item.nombre}</span><span className="shrink-0">{formatoCLP.format(item.precio * item.qty)}</span>
+                                <div className="min-w-0 break-words">
+                                  <span>{item.qty} × {item.nombre}</span>
+                                  {item.nombre_personalizado && <p className="mt-1 text-xs">Personalización: <strong>{item.nombre_personalizado}</strong></p>}
+                                </div>
+                                <span className="shrink-0">{formatoCLP.format(item.precio * item.qty)}</span>
                               </li>
                             ))}
                           </ul>

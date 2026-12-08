@@ -3,8 +3,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRef, useEffect } from 'react';
-import { claveCarrito, useCart } from '@/context/CartContext';
-import { ENVIO_CHILE } from '@/lib/checkout';
+import { cantidadReservadaEnCarrito, useCart } from '@/context/CartContext';
+import { claveArticulo, ENVIO_CHILE } from '@/lib/checkout';
 
 const formatoCLP = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
 
@@ -46,9 +46,10 @@ export default function CartDrawer() {
           )}
           {items.map((item) => {
             const maxStock = item.stock ?? Infinity;
-            const atMax = item.qty >= maxStock;
+            const atMax = cantidadReservadaEnCarrito(items, item) >= maxStock;
+            const etiqueta = item.nombrePersonalizado ? `${item.name} para ${item.nombrePersonalizado}` : item.name;
             return (
-              <div key={claveCarrito(item)} className="flex gap-3 items-center">
+              <div key={claveArticulo(item)} className="flex gap-3 items-center">
                 <div className={`relative size-14 shrink-0 overflow-hidden rounded shop-image-surface ${item.image_url ? 'product-watermark' : ''}`}>
                   {item.image_url && (
                     <Image src={item.image_url} alt="" fill className="object-cover" sizes="56px" />
@@ -56,27 +57,28 @@ export default function CartDrawer() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{item.name}</p>
+                  {item.nombrePersonalizado && <p className="shop-muted break-words text-xs">Nombre: {item.nombrePersonalizado}</p>}
                   <p className="text-xs shop-accent">{formatoCLP.format(item.price)}</p>
                   <div className="flex items-center gap-2 mt-1">
                     <button
-                      onClick={() => updateQty(item.id, item.qty - 1, item.varianteId)}
-                      aria-label={`Reducir ${item.name}`}
+                      onClick={() => updateQty(item, item.qty - 1)}
+                      aria-label={`Reducir ${etiqueta}`}
                       className="w-9 h-9 shop-control rounded border text-sm"
                     >
                       −
                     </button>
                     <span className="text-sm w-5 text-center" aria-live="polite">{item.qty}</span>
                     <button
-                      onClick={() => updateQty(item.id, item.qty + 1, item.varianteId)}
+                      onClick={() => updateQty(item, item.qty + 1)}
                       disabled={atMax}
-                      aria-label={`Aumentar ${item.name}`}
+                      aria-label={`Aumentar ${etiqueta}`}
                       className="w-9 h-9 shop-control rounded border text-sm disabled:opacity-30"
                     >
                       +
                     </button>
                     <button
-                      onClick={() => removeItem(item.id, item.varianteId)}
-                      aria-label={`Quitar ${item.name} del carrito`}
+                      onClick={() => removeItem(item)}
+                      aria-label={`Quitar ${etiqueta} del carrito`}
                       className="ml-auto text-xs shop-danger hover:underline"
                     >
                       Quitar

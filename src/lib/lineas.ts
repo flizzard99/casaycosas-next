@@ -138,3 +138,8 @@ export function categoriasDeLinea(linea: Linea, productos: readonly ProductoDeLi
   const personalizadas = productos.filter(p => p.lineaCategoria === linea && !existentes.has(claveSubcategoria(p.category)));
   return [...base, ...nombresSubcategorias(personalizadas.map(p => p.category))];
 }
+
+export function requiereNombrePersonalizado(producto: ProductoDeLinea) {
+  return lineaProducto(producto) === 'cristiana' &&
+    claveSubcategoria(grupoProducto(producto, 'cristiana')) === 'biblias personalizadas';
+}

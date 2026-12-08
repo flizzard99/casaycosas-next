@@ -1,9 +1,10 @@
 'use client';
 
-import { grupoProducto, LINEAS, type Linea } from '@/lib/lineas';
+import { grupoProducto, LINEAS, requiereNombrePersonalizado, type Linea } from '@/lib/lineas';
 import { useId, useState } from 'react';
 import Link from 'next/link';
-import { useCart } from '@/context/CartContext';
+import { cantidadReservadaEnCarrito, useCart } from '@/context/CartContext';
+import { MAX_NOMBRE_PERSONALIZADO, normalizarNombrePersonalizado } from '@/lib/checkout';
 import ProductCarousel from './ProductCarousel';
 import ProductCard from './ProductCard';
 import type { Producto } from '@/lib/types';
@@ -15,13 +16,18 @@ import { esStockBajo } from '@/lib/stock';
 import PrecioProducto from './PrecioProducto';
 
 export default function ProductDetailClient({ linea, producto, relacionados = [] }: { linea: Linea; producto: Producto; relacionados?: Producto[] }) {
-  const { addItem } = useCart();
+  const { addItem, items } = useCart();
   const precio = precioActual(producto);
   const comprable = precioComprable(precio);
   const sinStock = producto.stock <= 0;
   const imagenes = producto.images?.length ? producto.images : producto.image_url ? [producto.image_url] : [];
 
   const selectorId = useId();
+  const nombreId = useId();
+  const [nombre, setNombre] = useState('');
+  const personalizable = requiereNombrePersonalizado(producto);
+  const nombrePersonalizado = personalizable ? normalizarNombrePersonalizado(nombre) : undefined;
+  const nombreInvalido = Boolean(nombre && !nombrePersonalizado);
   const [varianteId, setVarianteId] = useState('');
   const variante = producto.variantes.find((v) => v.id === varianteId);
   const requiereVariante = producto.variantes.length > 0;
@@ -29,7 +35,9 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
   const indicacion = tipo === 'Talla' ? 'Selecciona una talla' : tipo === 'Color' ? 'Selecciona un color' : 'Selecciona una opción';
   const [qty, setQty] = useState(1);
   const [agregado, setAgregado] = useState(false);
-  const maxQty = variante?.stock ?? (requiereVariante ? 0 : producto.stock);
+  const stock = variante?.stock ?? (requiereVariante ? 0 : producto.stock);
+  const maxQty = personalizable ? Math.max(0, stock - cantidadReservadaEnCarrito(items, { id: producto.id, varianteId: variante?.id })) : stock;
+  const cantidad = Math.min(qty, maxQty);
   const ultimasUnidades = esStockBajo(variante?.stock ?? producto.stock);
 
   return (
@@ -71,6 +79,19 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
               </select>
             </div>
           )}
+          {personalizable && comprable && !sinStock && (
+            <div className="mt-6 grid max-w-sm gap-2 text-sm">
+              <label htmlFor={nombreId} className="font-semibold">Nombre para personalizar la Biblia</label>
+              <input id={nombreId} type="text" value={nombre} maxLength={MAX_NOMBRE_PERSONALIZADO}
+                onChange={(event) => { setNombre(event.target.value); setAgregado(false); }}
+                autoComplete="off" required aria-invalid={nombreInvalido} aria-describedby={`${nombreId}-ayuda`}
+                className="shop-control min-h-11 w-full rounded-lg border px-3 text-base" />
+              <p id={`${nombreId}-ayuda`} className={nombreInvalido ? 'shop-danger text-xs' : 'shop-muted text-xs'}>
+                {nombreInvalido ? 'Escribe un nombre usando letras, espacios, guiones, apóstrofos o puntos.' :
+                  'Obligatorio. Si quieres nombres distintos, agrega cada Biblia por separado.'}
+              </p>
+            </div>
+          )}
           {comprable && !sinStock && <p role="status" className={ultimasUnidades ? 'mt-3 text-xs font-semibold shop-danger' : 'sr-only'}>
             {ultimasUnidades ? 'Últimas Unidades' : ''}
           </p>}
@@ -80,17 +101,17 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
               <span className="shop-muted text-sm">Cantidad:</span>
               <div className="flex items-center border shop-divider rounded-md">
                 <button
-                  onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  disabled={qty === 1}
+                  onClick={() => setQty(cantidad - 1)}
+                  disabled={cantidad === 1}
                   aria-label="Reducir cantidad"
                   className="w-9 h-9 flex items-center justify-center text-lg font-medium shop-control transition-colors rounded-l-md"
                 >
                   −
                 </button>
-                <span className="w-10 text-center font-medium">{qty}</span>
+                <span className="w-10 text-center font-medium">{cantidad}</span>
                 <button
-                  onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
-                  disabled={qty >= maxQty}
+                  onClick={() => setQty(cantidad + 1)}
+                  disabled={cantidad >= maxQty}
                   aria-label="Aumentar cantidad"
                   className="w-9 h-9 flex items-center justify-center text-lg font-medium shop-control transition-colors rounded-r-md disabled:opacity-30"
                 >
@@ -102,23 +123,25 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
 
           <div className="flex flex-col sm:flex-row gap-3 mt-4">
             <button
-              disabled={!comprable || maxQty <= 0}
+              disabled={!comprable || maxQty <= 0 || (personalizable && !nombrePersonalizado)}
               onClick={() => {
                 addItem({
                   id: producto.id,
                   name: nombreConVariante(producto.name, variante),
                   varianteId: variante?.id,
+                  nombrePersonalizado,
                   price: precio,
                   image_url: imagenes[0] || '',
-                  stock: maxQty
-                }, qty);
+                  stock
+                }, cantidad);
                 setQty(1);
                 setAgregado(true);
                 setTimeout(() => setAgregado(false), 1500);
               }}
               className="shop-button flex-1"
             >
-              {!comprable ? 'No disponible para compra' : sinStock ? 'Sin stock' : requiereVariante && !variante ? indicacion : agregado ? '✓ Agregado al carrito' : 'Agregar al carrito'}
+              {!comprable ? 'No disponible para compra' : sinStock ? 'Sin stock' : requiereVariante && !variante ? indicacion :
+                agregado ? '✓ Agregado al carrito' : personalizable && !maxQty ? 'Ya agregaste todas las unidades disponibles' : 'Agregar al carrito'}
             </button>
           </div>
 

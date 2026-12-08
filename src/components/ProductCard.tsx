@@ -1,6 +1,6 @@
 'use client';
 
-import { grupoProducto, lineaProducto } from '@/lib/lineas';
+import { grupoProducto, lineaProducto, requiereNombrePersonalizado } from '@/lib/lineas';
 import { tipoVariantes } from '@/lib/variantes';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -19,6 +19,7 @@ export default function ProductCard({ producto }: { producto: Producto }) {
   const imagen = producto.images?.[0] || producto.image_url;
   const { url: imagenLimpia, encuadre } = parsearEncuadre(imagen);
   const linea = lineaProducto(producto);
+  const personalizable = requiereNombrePersonalizado(producto);
   const sinStock = producto.stock <= 0;
   const tieneVarias = (producto.images?.length || 0) > 1;
   const precio = precioActual(producto);
@@ -68,7 +69,7 @@ export default function ProductCard({ producto }: { producto: Producto }) {
           {enOferta && <span className="shop-offer-badge rounded px-1.5 text-xs font-semibold" aria-hidden="true">Oferta</span>}
         </div>
         {comprable && esStockBajo(producto.stock) && <p className="mt-2 text-xs font-semibold shop-danger">Últimas Unidades</p>}
-        {comprable && !sinStock && !producto.variantes.length && (
+        {comprable && !sinStock && !producto.variantes.length && !personalizable && (
           <div className="flex items-center justify-center gap-2 mt-3">
               <button
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
@@ -89,8 +90,10 @@ export default function ProductCard({ producto }: { producto: Producto }) {
               </button>
             </div>
           )}
-          {producto.variantes.length && comprable && !sinStock ? (
-            <Link href={`/producto/${producto.id}`} prefetch={false} className="shop-button mt-3 px-2 py-2 text-xs">Elegir {tipoVariantes(producto.variantes).toLowerCase()}</Link>
+          {(personalizable || producto.variantes.length > 0) && comprable && !sinStock ? (
+            <Link href={`/producto/${producto.id}`} prefetch={false} className="shop-button mt-3 px-2 py-2 text-xs">
+              {personalizable ? 'Personalizar Biblia' : `Elegir ${tipoVariantes(producto.variantes).toLowerCase()}`}
+            </Link>
           ) : (
           <button
             disabled={!comprable || sinStock}

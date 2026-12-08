@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
 import { crearPedido, getDatosTransferencia, obtenerEnlaceDePago } from '@/lib/db';
 import { crearPreferencia, esReferenciaDeCompra, MercadoPagoError, origenCheckout } from '@/lib/mercadoPago';
-import { rutaSeguimiento } from '@/lib/checkout';
+import { claveArticulo, normalizarNombrePersonalizado, rutaSeguimiento, type ItemCompra } from '@/lib/checkout';
 import { origenTienda } from '@/lib/origenTienda';
 import { revalidarCatalogo } from '@/lib/revalidarCatalogo';
 import { validarDestinoChile } from '@/lib/geografiaChile';
@@ -67,13 +67,23 @@ export async function POST(req: NextRequest) {
     const nota = texto(body.nota, 500);
     despacho = { ...destino, direccion, ...(nota && { nota }) };
   }
-  const items = body.items;
-  if (!Array.isArray(items) || !items.length || items.length > 50 ||
-      items.some((item) => !Number.isInteger(item?.id) || item.id < 1 || item.id > 2147483647 ||
+  const articulos = body.items;
+  if (!Array.isArray(articulos) || !articulos.length || articulos.length > 50 ||
+      articulos.some((item) => !Number.isInteger(item?.id) || item.id < 1 || item.id > 2147483647 ||
         !Number.isInteger(item?.qty) || item.qty < 1 || item.qty > 999 ||
         (item.varianteId !== undefined && !esVarianteId(item.varianteId))) ||
-      new Set(items.map((item) => `${item.id}:${item.varianteId ?? ''}`)).size !== items.length ||
       !Number.isInteger(body.total) || body.total < 1 || body.total > 2147483647) {
+    return NextResponse.json({ error: 'Revisa los productos del carrito.' }, { status: 400 });
+  }
+  const items: ItemCompra[] = [];
+  for (const { id, qty, varianteId, nombrePersonalizado: nombreSolicitado } of articulos) {
+    const nombrePersonalizado = normalizarNombrePersonalizado(nombreSolicitado);
+    if (nombreSolicitado !== undefined && !nombrePersonalizado) {
+      return NextResponse.json({ error: 'Revisa el nombre que ingresaste para personalizar la Biblia.' }, { status: 400 });
+    }
+    items.push({ id, qty, varianteId, nombrePersonalizado });
+  }
+  if (new Set(items.map(claveArticulo)).size !== items.length) {
     return NextResponse.json({ error: 'Revisa los productos del carrito.' }, { status: 400 });
   }
 
@@ -101,13 +111,13 @@ export async function POST(req: NextRequest) {
     if (error instanceof MercadoPagoError) {
       registrarErrorOperacion('preferencia', error.codigo, codigoPedido);
       if (error.rechazoDefinitivo) {
-        for (const id of new Set<number>(items.map((item: { id: number }) => item.id))) revalidatePath(`/producto/${id}`);
+        for (const id of new Set(items.map((item) => item.id))) revalidatePath(`/producto/${id}`);
         revalidarCatalogo();
       }
       return NextResponse.json({ error: error.mensajePublico, code: error.codigo, nuevoIntento: error.rechazoDefinitivo }, { status: 503 });
     }
     const detalle = error instanceof Error ? error.message : '';
-    if (/^(Stock insuficiente|Producto \d+ no encontrado|Producto sin precio de venta:|El precio de los productos cambió|La sesión de pago corresponde|Total de compra inválido|Selecciona una variante|La reserva terminó)/.test(detalle)) {
+    if (/^(Stock insuficiente|Producto \d+ no encontrado|Producto sin precio de venta:|El precio de los productos cambió|La sesión de pago corresponde|Total de compra inválido|Selecciona una variante|La reserva terminó|Ingresa el nombre para personalizar|Este producto no admite personalización)/.test(detalle)) {
       return NextResponse.json({ error: detalle, nuevoIntento: detalle.startsWith('La reserva terminó') }, { status: 409 });
     }
     registrarErrorOperacion('pedido', 'CHECKOUT_FALLO', codigoPedido);

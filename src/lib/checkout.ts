@@ -4,6 +4,19 @@ export const MARGEN_CONFIRMACION_TARJETA_MINUTOS = 5;
 
 export type MetodoPago = 'tarjeta' | 'transferencia';
 
+export const MAX_NOMBRE_PERSONALIZADO = 60;
+export type ItemCompra = { id: number; qty: number; varianteId?: string; nombrePersonalizado?: string };
+
+export function normalizarNombrePersonalizado(valor: unknown) {
+  if (typeof valor !== 'string' || valor.length > MAX_NOMBRE_PERSONALIZADO ||
+      !/^[\p{L}\p{M} '\u2019.\-]+$/u.test(valor) || !/\p{L}/u.test(valor)) return undefined;
+  return valor.normalize('NFC').trim().replace(/ +/g, ' ');
+}
+
+export function claveArticulo({ id, varianteId, nombrePersonalizado }: Omit<ItemCompra, 'qty'>) {
+  return JSON.stringify([id, varianteId ?? '', nombrePersonalizado ?? '']);
+}
+
 export type DatosTransferencia = {
   titular: string;
   rut: string;
