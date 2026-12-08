@@ -100,12 +100,11 @@ export async function enviarEmailCambioEstado(pedido: Pedido, estadoUrl: string,
     : 'Cancelamos tu pedido. Si alcanzaste a realizar un pago o tienes dudas, escríbenos por WhatsApp con el código del pedido.';
   const plantilla = plantillaCorreo({
     origen: origenTienda(),
-    asunto: `${titulo} · Pedido ${pedido.codigo_publico}`,
-    estado: confirmado ? 'Pago recibido' : 'Compra cancelada',
-    titulo,
-    mensaje: adjuntos
-      ? 'Recibimos tu pago. Adjuntamos la boleta de tu compra en PDF. Consulta el estado de tu pedido desde el enlace.'
-      : mensaje,
+    asunto: `${adjuntos ? 'Tu boleta en PDF · Pago confirmado' : titulo} · Pedido ${pedido.codigo_publico}`,
+    estado: adjuntos ? 'Pago confirmado' : confirmado ? 'Pago recibido' : 'Compra cancelada',
+    titulo: adjuntos ? 'Tu boleta de compra' : titulo,
+    mensaje: adjuntos ? 'Gracias por comprar en Casa y Cosas.' : mensaje,
+    boletaAdjunta: adjuntos?.[0].filename,
     pedido: resumenPedido(pedido),
     accion: { texto: 'Ver mi pedido', url: estadoUrl }
   });
