@@ -9,11 +9,12 @@ export async function procesarCorreos(pedidoId?: number) {
   const origen = origenTienda();
   const correos = await tomarCorreosPendientes(pedidoId);
 
-  await Promise.all(correos.map(async ({ id, pedido, evento, intento, generacion }) => {
+  await Promise.all(correos.map(async ({ id, pedido, evento, intento, generacion, boleta_pdf }) => {
     const finalizar = (resultado: Parameters<typeof finalizarCorreo>[3]) => finalizarCorreo(id, intento, generacion, resultado);
     if (pedido.eliminado_at || !pedido.cliente_email ||
       (evento === 'creado' && ['expirado', 'cancelado'].includes(pedido.estado)) ||
       (evento === 'confirmado' && pedido.pago_estado === 'revision') ||
+      (evento === 'boleta' && (!boleta_pdf || pedido.estado !== 'confirmado' || pedido.pago_estado === 'revision')) ||
       (evento === 'despachado' && pedido.pago_estado === 'revision')) {
       await finalizar({ omitir: true });
       return;
@@ -29,7 +30,7 @@ export async function procesarCorreos(pedidoId?: number) {
       } else if (evento === 'despachado') {
         resultado = await enviarEmailPedidoDespachado(pedido, url, clave);
       } else {
-        resultado = await enviarEmailCambioEstado({ ...pedido, estado: evento }, url, clave);
+        resultado = await enviarEmailCambioEstado({ ...pedido, estado: evento === 'boleta' ? 'confirmado' : evento }, url, clave, boleta_pdf ?? undefined);
       }
     }
 

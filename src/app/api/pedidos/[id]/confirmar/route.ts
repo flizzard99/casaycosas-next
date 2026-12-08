@@ -7,6 +7,7 @@ import { verifySessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
 import { programarCorreos } from '@/lib/procesarCorreos';
+import { leerBoletaPdf } from '@/lib/boletaPdf';
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!checkAdminRateLimit(req)) return NextResponse.json({ error: 'Demasiadas solicitudes' }, { status: 429 });
@@ -17,7 +18,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   try {
     const id = parseIdOrBadRequest((await params).id);
     if (id === null) return NextResponse.json({ error: 'ID inválido' }, { status: 400 });
-    const pedido = await confirmarPedido(id);
+    const adjuntaBoleta = req.headers.get('content-type')?.split(';')[0] === 'application/pdf';
+    const boleta = adjuntaBoleta ? await leerBoletaPdf(req) : undefined;
+    if (boleta?.error) return NextResponse.json({ error: boleta.error }, { status: boleta.status });
+    const pedido = await confirmarPedido(id, boleta?.archivo);
     if (!pedido) return NextResponse.json({ error: 'Pedido no encontrado o ya procesado' }, { status: 404 });
     programarCorreos(pedido.id);
     return NextResponse.json(pedido);

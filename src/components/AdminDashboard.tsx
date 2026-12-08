@@ -21,6 +21,7 @@ import type { NotificacionPedidoAdmin, Pedido } from '@/lib/db';
 import { ENVIO_CHILE } from '@/lib/checkout';
 import IntegracionesPanel from './IntegracionesPanel';
 import HoldToConfirm from './HoldToConfirm';
+import { MAX_BOLETA_PDF_BYTES } from '@/lib/uploadLimits';
 
 const formatoCLP = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
 const FEATURED_DEFAULT: Pick<Config, 'featured' | 'featuredByLine'> = {
@@ -394,13 +395,29 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
       'Producto eliminado.', () => setProductos((prev) => prev.filter((p) => p.id !== id)));
   }
 
-  function procesarPedido(id: number, accion: 'confirmar' | 'cancelar') {
+  function procesarPedido(id: number, accion: 'confirmar' | 'cancelar', boleta?: File) {
     if (accion === 'cancelar' && !confirm('¿Cancelar este pedido? El stock será restaurado.')) return;
-    return ejecutarAccion(`pedido-${id}`, `/api/pedidos/${id}/${accion}`, { method: 'PATCH' },
+    return ejecutarAccion(`pedido-${id}`, `/api/pedidos/${id}/${accion}`, {
+      method: 'PATCH', ...(boleta && { headers: { 'Content-Type': 'application/pdf' }, body: boleta })
+    }, boleta ? 'Pago confirmado. El correo con la boleta quedó en cola.' :
       accion === 'confirmar' ? 'Pedido confirmado.' : 'Pedido cancelado.', () => {
         setRecargarPedidos((valor) => valor + 1);
         if (accion === 'cancelar') recargarCatalogo();
       });
+  }
+
+  function enviarBoleta(pedido: Pedido, formulario: HTMLFormElement) {
+    const archivo = new FormData(formulario).get('boleta');
+    const boleta = archivo instanceof File && archivo.name ? archivo : undefined;
+    if (boleta && (boleta.size === 0 || boleta.size > MAX_BOLETA_PDF_BYTES)) {
+      setAviso({ texto: 'Selecciona un PDF de hasta 2 MB.', error: true });
+      return;
+    }
+    if (pedido.estado === 'pendiente') return procesarPedido(pedido.id, 'confirmar', boleta);
+    if (!boleta) return;
+    return ejecutarAccion(`pedido-${pedido.id}`, `/api/pedidos/${pedido.id}/operacion`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/pdf' }, body: boleta
+    }, 'El correo de pago confirmado con la boleta quedó en cola.', () => setRecargarPedidos(valor => valor + 1));
   }
 
   function borrarPedido(pedido: Pedido) {
@@ -869,6 +886,9 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                         const sinRevisar = !ped.revisado_at && !ped.eliminado_at;
                         const requiereRevision = ped.pago_estado === 'revision';
                         const enPapelera = Boolean(ped.eliminado_at);
+                        const confirmarManual = !enPapelera && ped.estado === 'pendiente' && (!ped.metodo_pago || ped.metodo_pago === 'transferencia');
+                        const puedeAdjuntarBoleta = !enPapelera && !requiereRevision && Boolean(ped.cliente_email) &&
+                          (confirmarManual || (ped.estado === 'confirmado' && !ped.correos?.some(correo => correo.evento === 'boleta')));
                         return (
                         <article key={ped.id} ref={codigoPedido ? pedidoAbierto : undefined} tabIndex={codigoPedido ? -1 : undefined}
                           aria-label={`Pedido ${ped.codigo_publico}`}
@@ -917,7 +937,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                             <ul className="mt-2 space-y-1">
                               {ped.correos?.map(correo => (
                                 <li key={correo.id} className="flex flex-wrap items-center justify-between gap-2">
-                                  <span>Correo {correo.evento} · {correo.estado}{correo.error && ` · ${correo.error}`}</span>
+                                  <span>{correo.evento === 'boleta' ? 'Pago confirmado con boleta' : `Correo ${correo.evento}`} · {correo.estado}{correo.error && ` · ${correo.error}`}</span>
                                   {!enPapelera && ['fallido', 'rebotado'].includes(correo.estado) && (
                                     <button type="button" disabled={!!ocupado} className="min-h-9 rounded border border-verde-noche/20 px-2"
                                       onClick={() => actualizarOperacion(ped.id, { accion: 'reenviar', correoId: correo.id }, 'Correo puesto en cola.')}>
@@ -963,13 +983,33 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                               <AdminIcon name="visible" /> Marcar como revisado
                             </button>
                           )}
-                          {!enPapelera && ped.estado === 'pendiente' && (!ped.metodo_pago || ped.metodo_pago === 'transferencia') && (
-                            <div className="flex gap-2">
-                              <button disabled={!!ocupado} onClick={() => procesarPedido(ped.id, 'confirmar')}
-                                className="min-h-10 flex-1 rounded-lg bg-verde-oscuro px-2 text-sm font-semibold text-white disabled:opacity-50"><span className="inline-flex items-center gap-1"><AdminIcon name="check" /> {ped.metodo_pago === 'transferencia' ? 'Confirmar transferencia recibida' : 'Confirmar'}</span></button>
-                              <button disabled={!!ocupado} onClick={() => procesarPedido(ped.id, 'cancelar')}
-                                className="min-h-10 flex-1 rounded-lg border border-red-200 px-2 text-sm font-semibold text-red-700 disabled:opacity-50"><span className="inline-flex items-center gap-1"><AdminIcon name="cerrar" /> Cancelar</span></button>
-                            </div>
+                          {(confirmarManual || puedeAdjuntarBoleta) && (
+                            <form className="mb-3 grid gap-2" onSubmit={event => {
+                              event.preventDefault();
+                              enviarBoleta(ped, event.currentTarget);
+                            }}>
+                              {puedeAdjuntarBoleta && (
+                                <details className="rounded-lg border border-verde-noche/15 p-3 text-sm">
+                                  <summary className="cursor-pointer font-semibold">{confirmarManual ? 'Adjuntar boleta PDF (opcional)' : 'Enviar boleta PDF'}</summary>
+                                  <p className="mt-2 break-words text-xs text-verde-noche/75">PDF de hasta 2 MB. Se adjuntará al correo «Pago confirmado» para {ped.cliente_email}.</p>
+                                  <label className="mt-2 grid gap-1 text-sm">
+                                    Boleta PDF
+                                    <input type="file" name="boleta" accept=".pdf,application/pdf" required={!confirmarManual} disabled={!!ocupado}
+                                      className="block w-full min-w-0 rounded-lg border border-verde-noche/20 p-2 text-sm file:mr-2 file:font-semibold" />
+                                  </label>
+                                  {!confirmarManual && <button type="submit" disabled={!!ocupado}
+                                    className="mt-2 min-h-10 rounded-lg bg-verde-oscuro px-3 text-sm font-semibold text-white disabled:opacity-50">
+                                    Enviar correo con boleta
+                                  </button>}
+                                </details>
+                              )}
+                              {confirmarManual && <div className="flex gap-2">
+                                <button type="submit" disabled={!!ocupado}
+                                  className="min-h-10 flex-1 rounded-lg bg-verde-oscuro px-2 text-sm font-semibold text-white disabled:opacity-50"><span className="inline-flex items-center gap-1"><AdminIcon name="check" /> {ped.metodo_pago === 'transferencia' ? 'Confirmar transferencia recibida' : 'Confirmar'}</span></button>
+                                <button type="button" disabled={!!ocupado} onClick={() => procesarPedido(ped.id, 'cancelar')}
+                                  className="min-h-10 flex-1 rounded-lg border border-red-200 px-2 text-sm font-semibold text-red-700 disabled:opacity-50"><span className="inline-flex items-center gap-1"><AdminIcon name="cerrar" /> Cancelar</span></button>
+                              </div>}
+                            </form>
                           )}
                           {!enPapelera && !ped.sin_envio && ped.estado === 'confirmado' && ped.pago_estado !== 'revision' && !ped.despachado_at && (
                             <form onSubmit={(event) => {

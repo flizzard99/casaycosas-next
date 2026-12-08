@@ -1,4 +1,4 @@
-export type EventoCorreo = 'creado' | 'confirmado' | 'cancelado' | 'despachado';
+export type EventoCorreo = 'creado' | 'confirmado' | 'cancelado' | 'despachado' | 'boleta';
 export type EstadoCorreo = 'pendiente' | 'aceptado' | 'entregado' | 'rebotado' | 'fallido' | 'omitido';
 export type CorreoPedido = { id: number; evento: EventoCorreo; estado: EstadoCorreo; intentos: number; error: string | null };
 export type DocumentoPedido = { tipo: 'boleta' | 'factura' | 'nota_credito'; folio: string; fecha: string };
@@ -8,7 +8,7 @@ export const esquemaOperacion = `
   CREATE TABLE IF NOT EXISTS public.correo_pedidos (
     id SERIAL PRIMARY KEY,
     pedido_id INTEGER NOT NULL REFERENCES public.pedidos(id) ON DELETE CASCADE,
-    evento TEXT NOT NULL CHECK (evento IN ('creado', 'confirmado', 'cancelado', 'despachado')),
+    evento TEXT NOT NULL CONSTRAINT correo_pedidos_evento_valido CHECK (evento IN ('creado', 'confirmado', 'cancelado', 'despachado', 'boleta')),
     estado TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente', 'aceptado', 'fallido', 'omitido')),
     intentos INTEGER NOT NULL DEFAULT 0,
     generacion INTEGER NOT NULL DEFAULT 0,
@@ -17,6 +17,18 @@ export const esquemaOperacion = `
     error TEXT,
     UNIQUE (pedido_id, evento)
   );
+  ALTER TABLE public.correo_pedidos ADD COLUMN IF NOT EXISTS boleta_pdf BYTEA;
+  DO $correo$
+  BEGIN
+    IF NOT EXISTS (
+      SELECT 1 FROM pg_constraint
+      WHERE conrelid = 'public.correo_pedidos'::regclass AND conname = 'correo_pedidos_evento_valido'
+    ) THEN
+      ALTER TABLE public.correo_pedidos
+        DROP CONSTRAINT IF EXISTS correo_pedidos_evento_check,
+        ADD CONSTRAINT correo_pedidos_evento_valido CHECK (evento IN ('creado', 'confirmado', 'cancelado', 'despachado', 'boleta'));
+    END IF;
+  END $correo$;
   ALTER TABLE public.correo_pedidos ENABLE ROW LEVEL SECURITY;
   CREATE INDEX IF NOT EXISTS correo_pedidos_pendientes_idx ON public.correo_pedidos(proximo_at) WHERE estado = 'pendiente';
   CREATE TABLE IF NOT EXISTS public.correo_entregas (

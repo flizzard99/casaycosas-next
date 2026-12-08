@@ -527,7 +527,7 @@ export async function liberarReservasVencidas() {
 export async function tomarCorreosPendientes(pedidoId?: number) {
   await ensurePedidosSchema();
   const pool = getPool();
-  const { rows } = await pool.query<{ id: number; intento: number; generacion: number; evento: EventoCorreo; pedido: Record<string, unknown> }>(
+  const { rows } = await pool.query<{ id: number; intento: number; generacion: number; evento: EventoCorreo; boleta_pdf: Buffer | null; pedido: Record<string, unknown> }>(
     `WITH candidatos AS (
       SELECT id FROM correo_pedidos
       WHERE estado = 'pendiente' AND proximo_at <= NOW() AND ($1::integer IS NULL OR pedido_id = $1)
@@ -536,10 +536,23 @@ export async function tomarCorreosPendientes(pedidoId?: number) {
       UPDATE correo_pedidos c SET intentos = c.intentos + 1, proximo_at = NOW() + INTERVAL '2 minutes'
       FROM candidatos WHERE candidatos.id = c.id RETURNING c.*
     )
-    SELECT t.id, t.intentos AS intento, t.generacion, t.evento, to_jsonb(p) AS pedido
+    SELECT t.id, t.intentos AS intento, t.generacion, t.evento, t.boleta_pdf, to_jsonb(p) AS pedido
     FROM tomados t JOIN pedidos p ON p.id = t.pedido_id ORDER BY t.id`, [pedidoId ?? null]
   );
   return rows.map(correo => ({ ...correo, pedido: formatPedido(correo.pedido, []) }));
+}
+
+export async function encolarBoletaPedido(id: number, boleta: Buffer) {
+  await ensurePedidosSchema();
+  const { rowCount } = await getPool().query(
+    `INSERT INTO correo_pedidos (pedido_id, evento, boleta_pdf)
+     SELECT id, 'boleta', $2 FROM pedidos
+     WHERE id = $1 AND estado = 'confirmado' AND eliminado_at IS NULL
+       AND pago_estado IS DISTINCT FROM 'revision' AND NULLIF(cliente_email, '') IS NOT NULL
+     FOR UPDATE
+     ON CONFLICT (pedido_id, evento) DO NOTHING`, [id, boleta]
+  );
+  return Boolean(rowCount);
 }
 
 export async function obtenerItemsCorreo(pedido: Pedido) {
@@ -808,20 +821,38 @@ export async function getNotificacionesPedidosAdmin(desde: Date) {
   };
 }
 
-export async function confirmarPedido(id: number): Promise<Pedido | null> {
+export async function confirmarPedido(id: number, boleta?: Buffer): Promise<Pedido | null> {
   await ensureSchema();
   await ensurePedidosSchema();
   const pool = getPool();
   await expirarPedidosViejos(pool);
-  const res = await pool.query(
-    `UPDATE pedidos SET estado = 'confirmado', confirmado_at = NOW(), revisado_at = COALESCE(revisado_at, NOW()),
-        pago_estado = CASE WHEN metodo_pago = 'transferencia' THEN 'aprobado' ELSE pago_estado END
-      WHERE id = $1 AND estado = 'pendiente' AND eliminado_at IS NULL
-        AND (pago_referencia IS NULL OR metodo_pago = 'transferencia') RETURNING *`,
-    [id]
-  );
-  if (!res.rows.length) return null;
-  return formatPedido(res.rows[0], await leerItems(pool, id));
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [pedido] } = await client.query(
+      `UPDATE pedidos SET estado = 'confirmado', confirmado_at = NOW(), revisado_at = COALESCE(revisado_at, NOW()),
+          pago_estado = CASE WHEN metodo_pago = 'transferencia' THEN 'aprobado' ELSE pago_estado END
+        WHERE id = $1 AND estado = 'pendiente' AND eliminado_at IS NULL
+          AND (pago_referencia IS NULL OR metodo_pago = 'transferencia')
+          AND (NOT $2::boolean OR (NULLIF(cliente_email, '') IS NOT NULL AND pago_estado IS DISTINCT FROM 'revision'))
+        RETURNING *`, [id, Boolean(boleta)]
+    );
+    if (pedido && boleta) {
+      const { rowCount } = await client.query(
+        `UPDATE correo_pedidos SET evento = 'boleta', boleta_pdf = $2
+         WHERE pedido_id = $1 AND evento = 'confirmado' AND estado = 'pendiente' AND intentos = 0`, [id, boleta]
+      );
+      if (!rowCount) throw new Error('No se pudo adjuntar la boleta al correo del pedido.');
+    }
+    const resultado = pedido ? formatPedido(pedido, await leerItems(client, id)) : null;
+    await client.query('COMMIT');
+    return resultado;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function cancelarPedido(id: number): Promise<Pedido | null> {

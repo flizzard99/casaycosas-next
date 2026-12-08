@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
 import { verifyCsrf } from '@/lib/csrf';
-import { reencolarCorreo, registrarDocumentoPedido } from '@/lib/db';
+import { encolarBoletaPedido, reencolarCorreo, registrarDocumentoPedido } from '@/lib/db';
 import { programarCorreos } from '@/lib/procesarCorreos';
 import { registrarErrorOperacion } from '@/lib/registroOperacion';
+import { leerBoletaPdf } from '@/lib/boletaPdf';
 
 export const runtime = 'nodejs';
 
@@ -18,8 +19,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!/^[1-9]\d{0,9}$/.test(id) || Number(id) > 2147483647) {
     return NextResponse.json({ error: 'Pedido inválido.' }, { status: 400 });
   }
-  const body = await req.json().catch(() => null);
   try {
+    if (req.headers.get('content-type')?.split(';')[0] === 'application/pdf') {
+      const boleta = await leerBoletaPdf(req);
+      if (boleta.error) return NextResponse.json({ error: boleta.error }, { status: boleta.status });
+      if (!await encolarBoletaPedido(Number(id), boleta.archivo)) {
+        return NextResponse.json({ error: 'El pedido ya tiene una boleta en su historial o aún no admite el envío.' }, { status: 409 });
+      }
+      programarCorreos(Number(id));
+      return NextResponse.json({ ok: true });
+    }
+    const body = await req.json().catch(() => null);
     if (body?.accion === 'reenviar' && Number.isInteger(body.correoId) && body.correoId > 0 && body.correoId <= 2147483647) {
       if (!await reencolarCorreo(Number(id), body.correoId)) {
         return NextResponse.json({ error: 'El correo ya está en cola o ya no admite reenvío.' }, { status: 409 });

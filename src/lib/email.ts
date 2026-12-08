@@ -2,7 +2,8 @@ import type { Pedido } from './db';
 import { origenTienda } from './origenTienda';
 import { plantillaCorreo } from './plantillaCorreo';
 
-type EmailArgs = { from: string; to: string; subject: string; html: string; text: string };
+type EmailArgs = { from: string; to: string; subject: string; html: string; text: string;
+  attachments?: { content: string; filename: string; contentType: string }[] };
 type ResendResponse = { data?: { id: string } | null; error?: { message?: string; name?: string; statusCode?: number } | null };
 type EmailResult = { ok: true; id?: string } | { ok: false; codigo: string; detalle: string };
 
@@ -83,24 +84,32 @@ export async function enviarEmailPedidoCreado(pedido: Pedido, estadoUrl: string,
   return enviar({ to: pedido.cliente_email, ...plantilla }, 'pedido-creado', clave ?? `pedido-${pedido.codigo_publico}-creado`);
 }
 
-export async function enviarEmailCambioEstado(pedido: Pedido, estadoUrl: string, clave?: string): Promise<EmailResult> {
+export async function enviarEmailCambioEstado(pedido: Pedido, estadoUrl: string, clave?: string, boleta?: Buffer): Promise<EmailResult> {
   if (!pedido.cliente_email) return { ok: false, codigo: 'EMAIL_CLIENTE_AUSENTE', detalle: 'El pedido no tiene correo.' };
   const confirmado = pedido.estado === 'confirmado';
   const titulo = confirmado ? 'Pago confirmado' : 'Pedido cancelado';
+  const adjuntos = confirmado && boleta ? [{
+    filename: `boleta-${pedido.codigo_publico}.pdf`,
+    content: boleta.toString('base64'),
+    contentType: 'application/pdf'
+  }] : undefined;
+  const mensaje = confirmado
+    ? pedido.sin_envio
+      ? 'Recibimos tu pago. Escríbenos por WhatsApp para coordinar la entrega.'
+      : 'Recibimos tu pago. Prepararemos tu pedido y actualizaremos su seguimiento al despacharlo.'
+    : 'Cancelamos tu pedido. Si alcanzaste a realizar un pago o tienes dudas, escríbenos por WhatsApp con el código del pedido.';
   const plantilla = plantillaCorreo({
     origen: origenTienda(),
     asunto: `${titulo} · Pedido ${pedido.codigo_publico}`,
     estado: confirmado ? 'Pago recibido' : 'Compra cancelada',
     titulo,
-    mensaje: confirmado
-      ? pedido.sin_envio
-        ? 'Recibimos tu pago. Escríbenos por WhatsApp para coordinar la entrega.'
-        : 'Recibimos tu pago. Prepararemos tu pedido y actualizaremos su seguimiento al despacharlo.'
-      : 'Cancelamos tu pedido. Si alcanzaste a realizar un pago o tienes dudas, escríbenos por WhatsApp con el código del pedido.',
+    mensaje: adjuntos
+      ? 'Recibimos tu pago. Adjuntamos la boleta de tu compra en PDF. Consulta el estado de tu pedido desde el enlace.'
+      : mensaje,
     pedido: resumenPedido(pedido),
     accion: { texto: 'Ver mi pedido', url: estadoUrl }
   });
-  return enviar({ to: pedido.cliente_email, ...plantilla }, 'cambio-estado', clave ?? `pedido-${pedido.codigo_publico}-${pedido.estado}`);
+  return enviar({ to: pedido.cliente_email, ...plantilla, attachments: adjuntos }, 'cambio-estado', clave ?? `pedido-${pedido.codigo_publico}-${pedido.estado}`);
 }
 
 export async function enviarEmailPedidoDespachado(pedido: Pedido, estadoUrl: string, clave?: string): Promise<EmailResult> {
