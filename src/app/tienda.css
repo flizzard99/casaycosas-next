@@ -234,7 +234,7 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
   white-space: nowrap;
 }
 .shop-icon-button { min-width: 2.5rem; border: 1px solid var(--shop-line); }
-.shop-icon-button:hover, .shop-nav a:hover, .shop-nav .shop-nav-active { background: var(--shop-subtle); }
+.shop-icon-button:hover, .shop-nav a:hover, .shop-nav :is(.shop-nav-active, [aria-current='page']) { background: var(--shop-subtle); }
 .shop-theme-toggle {
   display: inline-grid;
   place-items: center;
@@ -321,6 +321,7 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
 }
 .home-selector[data-active='matera'] { --home-background: #4b392e; --home-accent: #d6bd8d; --home-ink: #fff8e9; }
 .home-selector[data-active='cristiana'] { --home-background: #493752; --home-accent: #dbc2df; --home-ink: #fff8ff; }
+.home-selector[data-active='personalizadas'] { --home-background: #40364d; --home-accent: #e8ca9e; --home-ink: #fff7ed; }
 .home-selector::before {
   content: '';
   position: absolute;
@@ -436,6 +437,7 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
 }
 .home-selector[data-active='matera'] .home-section-card[data-section='matera'],
 .home-selector[data-active='cristiana'] .home-section-card[data-section='cristiana'],
+.home-selector[data-active='personalizadas'] .home-section-card[data-section='personalizadas'],
 .home-selector[data-active='casa'] .home-section-card[data-section='casa'] {
   flex-grow: 1.38;
   border-color: rgb(255 255 255 / 31%);
@@ -443,6 +445,7 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
   box-shadow: 0 1.5rem 4rem rgb(10 13 10 / 16%);
 }
 .home-section-card:focus-visible { outline: 2px solid var(--home-accent); outline-offset: 3px; }
+.home-section-card[data-section='personalizadas'] { background: rgb(211 187 232 / 15%); }
 .home-section-card::after {
   content: '';
   position: absolute;
@@ -484,13 +487,22 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
 }
 .home-selector[data-active='matera'] .home-section-card[data-section='matera'] .home-section-sheep,
 .home-selector[data-active='cristiana'] .home-section-card[data-section='cristiana'] .home-section-sheep,
+.home-selector[data-active='personalizadas'] .home-section-card[data-section='personalizadas'] .home-section-sheep,
 .home-selector[data-active='casa'] .home-section-card[data-section='casa'] .home-section-sheep {
   transform: translateY(-.25rem) scale(1.02);
   filter: drop-shadow(0 1.2rem 1.6rem rgb(18 18 15 / 28%));
 }
 .home-selector[data-active='matera'] .home-section-card[data-section='matera'] .home-section-orbit,
 .home-selector[data-active='cristiana'] .home-section-card[data-section='cristiana'] .home-section-orbit,
+.home-selector[data-active='personalizadas'] .home-section-card[data-section='personalizadas'] .home-section-orbit,
 .home-selector[data-active='casa'] .home-section-card[data-section='casa'] .home-section-orbit { transform: scale(1.08) rotate(8deg); opacity: .8; }
+.home-section-card[data-section='personalizadas'] .home-section-sheep, .home-zoom-personalizadas img {
+  aspect-ratio: 4 / 5;
+  border: 1px solid rgb(255 255 255 / 42%);
+  border-radius: 45% 45% .9rem .9rem / 24% 24% .9rem .9rem;
+  object-fit: cover;
+}
+.home-section-card[data-section='personalizadas'] .home-section-sheep { width: min(14rem, 77%); }
 .home-section-copy {
   position: relative;
   z-index: 1;
@@ -500,6 +512,9 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
 .home-section-title {
   font: 400 clamp(1.75rem, 3.3vw, 3.6rem)/.98 Georgia, 'Times New Roman', serif;
   letter-spacing: -.065em;
+}
+.home-section-card[data-section='personalizadas'] .home-section-title {
+  font-size: clamp(1.35rem, 2.6vw, 3rem);
 }
 .home-section-description {
   max-width: 33ch;
@@ -563,6 +578,7 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
 }
 .home-zoom-matera { background: #4b392e; }
 .home-zoom-cristiana { background: #493752; }
+.home-zoom-personalizadas { background: #40364d; }
 .home-zoom-casa { background: var(--casa-fondo); }
 .home-zoom-layer img {
   width: min(38vw, 25rem);
@@ -570,10 +586,12 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
   object-fit: contain;
   animation: home-zoom-sheep .72s both cubic-bezier(.22, 1, .36, 1);
 }
+.home-zoom-personalizadas img { width: min(45vw, 17rem); object-fit: cover; }
 .home-zoom-layer span {
   margin-top: 1rem;
   font: 400 clamp(2rem, 5vw, 4.5rem)/1 Georgia, serif;
   letter-spacing: -.06em;
+  text-align: center;
   animation: home-zoom-label .55s .1s both ease;
 }
 @keyframes home-card-reveal {
@@ -603,9 +621,9 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
   .home-selector-intro h1 { font-size: clamp(1.35rem, 7vw, 2rem); }
   .home-section-list {
     display: grid;
-    height: max(28rem, calc(100svh - 13rem));
+    height: max(35rem, calc(100svh - 13rem));
     grid-template-columns: 1fr;
-    grid-template-rows: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(4, minmax(0, 1fr));
     margin-top: 1.35rem;
   }
   .home-section-card {
@@ -620,10 +638,13 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
   .home-section-sheep { width: min(8.5rem, 100%); max-height: 8.6rem; transform: none; }
   .home-selector[data-active] .home-section-card .home-section-sheep { transform: none; }
   .home-section-title { font-size: clamp(1.45rem, 7vw, 2.2rem); }
+  .home-section-card[data-section='personalizadas'] .home-section-title { font-size: clamp(1.35rem, 6.1vw, 2.1rem); }
+  .home-section-card[data-section='personalizadas'] .home-section-sheep { width: min(5.8rem, 80%); max-height: 6.75rem; }
   .home-section-description { display: none; }
   .home-section-link { margin-top: .65rem; }
   .home-selector-hint { display: none; }
   .home-zoom-layer img { width: min(70vw, 19rem); }
+  .home-zoom-personalizadas img { width: min(45vw, 15rem); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -687,21 +708,20 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
 [data-linea='cristiana'] .shop-section-photo > img { border-radius: 50% 50% 1.2rem 1.2rem / 28% 28% 1.2rem 1.2rem; object-position: center 44%; border: .45rem solid var(--shop-surface); }
 [data-linea='cristiana'] .shop-section-photo .shop-mascot-mark { left: .6rem; bottom: .6rem; background: #f8eafb; border-color: #cdb9db; }
 
+@media (max-width: 39.99rem) {
+  .shop-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .shop-nav a {
+    padding-inline: .08rem;
+    font-size: clamp(.65rem, 2.8vw, .75rem);
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+  }
+}
+
 @media (min-width: 40rem) {
-  .shop-header-inner { grid-template-columns: 1fr auto 1fr; gap: 1rem; }
-  .shop-tools { grid-column: 3; }
   .shop-brand { font-size: 1.1rem; }
   .shop-brand-icon { width: 2.55rem; height: 2.55rem; }
-  .shop-nav {
-    grid-column: 2;
-    grid-row: 1;
-    width: auto;
-    overflow: visible;
-    justify-content: center;
-    gap: 1rem;
-    padding-top: 0;
-    border-top: 0;
-  }
   .shop-nav a, .shop-icon-button { min-height: 2.5rem; padding: .3rem .65rem; font-size: .875rem; }
   .shop-theme-toggle { min-height: 2.75rem; }
   .shop-footer-grid { grid-template-columns: minmax(13rem, 1.25fr) .65fr .65fr minmax(13rem, 1.15fr); gap: 2rem; }
@@ -709,6 +729,124 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
   .shop-footer-legal { grid-template-columns: 1fr; }
   .shop-footer-legal h2 { grid-column: auto; }
   .shop-collections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 62rem) {
+  .shop-header-inner { grid-template-columns: 1fr auto 1fr; gap: 1rem; }
+  .shop-tools { grid-column: 3; }
+  .shop-nav {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+    overflow: visible;
+    justify-content: center;
+    gap: .65rem;
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+.biblia-personalizada-hero {
+  border-bottom: 1px solid var(--shop-line);
+  background: radial-gradient(ellipse at 70% 50%, var(--shop-surface), transparent 68%), var(--shop-subtle);
+}
+.biblia-personalizada-layout {
+  display: grid;
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 4rem);
+  padding-block: clamp(2rem, 5vw, 5.5rem);
+}
+.biblia-personalizada-intro { min-width: 0; }
+.biblia-personalizada-intro h1 {
+  margin-block: 1rem;
+  font: 500 clamp(2.8rem, 6vw, 6.2rem)/.96 var(--shop-display);
+  letter-spacing: -.065em;
+  text-wrap: balance;
+}
+.biblia-personalizada-intro p {
+  max-width: 36ch;
+  margin-bottom: 1.3rem;
+  color: var(--shop-muted);
+  font-size: clamp(.95rem, 1.4vw, 1.12rem);
+  line-height: 1.65;
+}
+.biblia-coverflow { min-width: 0; container-type: inline-size; }
+.biblia-coverflow-stage {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  height: clamp(14.5rem, 74cqw, 28rem);
+  perspective: 1600px;
+  touch-action: pan-y pinch-zoom;
+}
+.biblia-coverflow-escena {
+  position: relative;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+.biblia-coverflow-foto {
+  --separacion: clamp(3.35rem, 25cqw, 15rem);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(56%, 21.5rem);
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border: 1px solid var(--shop-line);
+  border-radius: clamp(.65rem, 1.8vw, 1.3rem);
+  background: var(--shop-bg);
+  box-shadow: 0 1rem 2.5rem rgb(27 18 35 / 23%);
+  transform: translate(-50%, -50%) translateX(calc(var(--distancia) * var(--separacion)))
+    translateZ(calc(var(--distancia-absoluta) * -240px))
+    rotateY(calc(var(--distancia) * -12deg)) rotateZ(calc(var(--distancia) * 8deg))
+    scale(calc(1 - var(--distancia-absoluta) * .16));
+  transition: transform var(--movimiento) cubic-bezier(.22, 1, .36, 1);
+}
+.biblia-coverflow-foto img { object-fit: cover; user-select: none; }
+.biblia-coverflow-foto::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: .4;
+  transition: opacity var(--movimiento) cubic-bezier(.22, 1, .36, 1);
+  pointer-events: none;
+}
+.biblia-coverflow-foto[aria-current='true']::after { opacity: 0; }
+.biblia-coverflow-foto:focus-visible, .biblia-coverflow-controles button:focus-visible {
+  outline: 2px solid var(--shop-accent);
+  outline-offset: 3px;
+}
+.biblia-coverflow-controles {
+  position: relative;
+  display: grid;
+  width: min(23rem, 100%);
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: clamp(.35rem, 1.4vw, .75rem);
+  margin-inline: auto;
+  text-align: center;
+}
+.biblia-coverflow-controles button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--shop-line);
+  border-radius: 50%;
+  background: var(--shop-surface);
+  color: var(--shop-accent);
+  font-size: 1.15rem;
+}
+.biblia-coverflow-controles button:hover { border-color: var(--shop-accent); }
+.biblia-coverflow-controles strong, .biblia-coverflow-controles p span { display: block; }
+.biblia-coverflow-controles strong { font-size: .9rem; }
+.biblia-coverflow-controles p span { color: var(--shop-muted); font-size: .73rem; }
+.biblia-coverflow-reproducir[hidden] { display: none; }
+
+@media (min-width: 48rem) {
+  .biblia-personalizada-layout { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .biblia-coverflow-foto, .biblia-coverflow-foto::after { transition: none; }
 }
 @media (min-width: 48rem) {
   .shop-section-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

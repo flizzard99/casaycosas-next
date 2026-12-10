@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { LINEAS } from '@/lib/lineas';
+import { BIBLIAS_PERSONALIZADAS, LINEAS } from '@/lib/lineas';
 import { getProductosPublicos } from '@/lib/db';
 import { ENLACES_LEGALES } from '@/lib/legal';
 
@@ -10,7 +10,9 @@ export const revalidate = 3600;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticPages: MetadataRoute.Sitemap = [
     { url: `${siteUrl}/`, changeFrequency: 'weekly', priority: 1 },
-    ...Object.values(LINEAS).map(({ href }) => ({ url: `${siteUrl}${href}`, changeFrequency: 'daily' as const, priority: 0.9 })),
+    ...[...Object.values(LINEAS), BIBLIAS_PERSONALIZADAS].map(({ href }) => ({
+      url: `${siteUrl}${href}`, changeFrequency: 'daily' as const, priority: 0.9
+    })),
     ...ENLACES_LEGALES.map(({ href }) => ({ url: `${siteUrl}${href}`, changeFrequency: 'yearly' as const, priority: 0.3 }))
   ];
 

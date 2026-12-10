@@ -1,6 +1,6 @@
 'use client';
 
-import { grupoProducto, LINEAS, requiereNombrePersonalizado, type Linea } from '@/lib/lineas';
+import { BIBLIAS_PERSONALIZADAS, grupoProducto, LINEAS, requiereNombrePersonalizado, type Linea } from '@/lib/lineas';
 import { useId, useState } from 'react';
 import Link from 'next/link';
 import { cantidadReservadaEnCarrito, useCart } from '@/context/CartContext';
@@ -26,6 +26,7 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
   const nombreId = useId();
   const [nombre, setNombre] = useState('');
   const personalizable = requiereNombrePersonalizado(producto);
+  const coleccion = personalizable ? BIBLIAS_PERSONALIZADAS : LINEAS[linea];
   const nombrePersonalizado = personalizable ? normalizarNombrePersonalizado(nombre) : undefined;
   const nombreInvalido = Boolean(nombre && !nombrePersonalizado);
   const [varianteId, setVarianteId] = useState('');
@@ -42,8 +43,8 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
 
   return (
     <div className="store-shell py-7 sm:py-10">
-      <Link href={LINEAS[linea].href} className="shop-accent mb-6 inline-block text-sm font-semibold hover:underline">
-        ← Volver a {LINEAS[linea].nombre}
+      <Link href={coleccion.href} className="shop-accent mb-6 inline-block text-sm font-semibold hover:underline">
+        ← Volver a {coleccion.nombre}
       </Link>
 
       <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-2">

@@ -1,6 +1,6 @@
 'use client';
 
-import { LINEAS, type Linea } from '@/lib/lineas';
+import { BIBLIAS_PERSONALIZADAS, LINEAS, type Linea } from '@/lib/lineas';
 import ThemeToggle from './ThemeToggle';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -41,11 +41,18 @@ export default function Header({ linea }: { linea?: Linea }) {
         <nav aria-label="Colecciones" className="shop-nav">
           {Object.values(LINEAS).map((coleccion) => (
             <Link key={coleccion.href} href={coleccion.href} prefetch={false} aria-current={pathname === coleccion.href ? 'page' : undefined}
-              className={linea === coleccion.href.slice(1) ? 'shop-nav-active' : undefined}>
+              className={pathname !== BIBLIAS_PERSONALIZADAS.href && linea === coleccion.href.slice(1) ? 'shop-nav-active' : undefined}>
               {coleccion.nombre}
             </Link>
           ))}
-          <Link href="/seguimiento" prefetch={false} aria-current={pathname === '/seguimiento' ? 'page' : undefined}>Seguir pedido</Link>
+          <Link href={BIBLIAS_PERSONALIZADAS.href} prefetch={false}
+            aria-current={pathname === BIBLIAS_PERSONALIZADAS.href ? 'page' : undefined}
+            aria-label={BIBLIAS_PERSONALIZADAS.nombre}>
+            <span className="sm:hidden">Personaliza</span><span className="hidden sm:inline">Personalizadas</span>
+          </Link>
+          <Link href="/seguimiento" prefetch={false} aria-current={pathname === '/seguimiento' ? 'page' : undefined} aria-label="Seguir pedido">
+            <span className="sm:hidden">Pedido</span><span className="hidden sm:inline">Seguir pedido</span>
+          </Link>
         </nav>
         <div className="shop-tools">
           <ThemeToggle />

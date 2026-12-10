@@ -1,5 +1,11 @@
 import type { Producto } from './types';
 
+export const BIBLIAS_PERSONALIZADAS = {
+  nombre: 'Biblias Personalizadas',
+  href: '/biblias-personalizadas',
+  descripcion: 'Elige una Biblia y agrega el nombre que quieres en la portada.'
+} as const;
+
 export const LINEAS = {
   matera: {
     nombre: 'Matera',
@@ -17,7 +23,7 @@ export const LINEAS = {
     descripcion: 'Biblias, Restauraciones y Accesorios para regalar o buscar tu intimidad con Dios',
     imagen: '/cristiana-biblia.webp',
     alt: 'Biblia con una oveja en la portada',
-    grupos: ['Biblias', 'Biblias Personalizadas', 'Restauraciones', 'Papelería y Accesorios'],
+    grupos: ['Biblias', BIBLIAS_PERSONALIZADAS.nombre, 'Restauraciones', 'Papelería y Accesorios'],
   },
   remate: {
     nombre: 'Casa y Cosas',
@@ -141,5 +147,5 @@ export function categoriasDeLinea(linea: Linea, productos: readonly ProductoDeLi
 
 export function requiereNombrePersonalizado(producto: ProductoDeLinea) {
   return lineaProducto(producto) === 'cristiana' &&
-    claveSubcategoria(grupoProducto(producto, 'cristiana')) === 'biblias personalizadas';
+    claveSubcategoria(grupoProducto(producto, 'cristiana')) === claveSubcategoria(BIBLIAS_PERSONALIZADAS.nombre);
 }

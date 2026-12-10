@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { ENLACES_LEGALES } from '@/lib/legal';
 import { tienda } from '@/lib/config';
 import { useCart } from '@/context/CartContext';
+import { BIBLIAS_PERSONALIZADAS } from '@/lib/lineas';
 
 const SECCIONES = [
   {
@@ -24,6 +25,14 @@ const SECCIONES = [
     href: '/cristiana',
     imagen: '/oveja-lectora-hd.webp',
     alt: 'Oveja de Casa y Cosas leyendo un libro'
+  },
+  {
+    id: 'personalizadas',
+    titulo: BIBLIAS_PERSONALIZADAS.nombre,
+    descripcion: BIBLIAS_PERSONALIZADAS.descripcion,
+    href: BIBLIAS_PERSONALIZADAS.href,
+    imagen: '/biblias-personalizadas/biblia-lavanda.webp',
+    alt: 'Biblia lavanda personalizada con letras doradas'
   },
   {
     id: 'casa',

@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { LINEAS, lineaProducto, type Linea } from '@/lib/lineas';
+import { BIBLIAS_PERSONALIZADAS, LINEAS, lineaProducto, type Linea } from '@/lib/lineas';
 import { getConfig, getProductosPublicos } from '@/lib/db';
 import { destacadosDeLinea } from '@/lib/destacados';
 import Header from './Header';
@@ -32,7 +32,14 @@ export default async function ShopSection({ linea }: { linea: Linea }) {
               {(linea !== 'remate' || diseno?.titulo) && <p className="shop-eyebrow">{linea === 'matera' ? 'Sección Matera' : coleccion.nombre}</p>}
               <h1>{diseno?.titulo || coleccion.titulo}</h1>
               <p className="shop-section-description">{diseno?.descripcion || coleccion.descripcion}</p>
-              <Link href="#productos" className="shop-button">Ver productos <span aria-hidden="true">↓</span></Link>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href="#productos" className="shop-button">Ver productos <span aria-hidden="true">↓</span></Link>
+                {linea === 'cristiana' && (
+                  <Link href={BIBLIAS_PERSONALIZADAS.href} className="text-sm font-semibold underline underline-offset-4">
+                    {BIBLIAS_PERSONALIZADAS.nombre}
+                  </Link>
+                )}
+              </div>
             </div>
             <div className="shop-section-photo">
               <Image src={diseno?.imagen || coleccion.imagen} alt={diseno?.imagen ? `Imagen de ${coleccion.nombre}` : coleccion.alt} fill

@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { tienda } from '@/lib/config';
-import { LINEAS } from '@/lib/lineas';
+import { BIBLIAS_PERSONALIZADAS, LINEAS } from '@/lib/lineas';
 import { ENLACES_LEGALES } from '@/lib/legal';
 
 export default function Footer() {
@@ -27,6 +27,7 @@ export default function Footer() {
           {Object.values(LINEAS).map(({ href, nombre }) => (
             <Link key={href} href={href}>{nombre}</Link>
           ))}
+          <Link href={BIBLIAS_PERSONALIZADAS.href}>{BIBLIAS_PERSONALIZADAS.nombre}</Link>
         </nav>
 
         <nav aria-labelledby="footer-ayuda" className="shop-footer-group">
