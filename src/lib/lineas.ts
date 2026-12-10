@@ -2,8 +2,9 @@ import type { Producto } from './types';
 
 export const BIBLIAS_PERSONALIZADAS = {
   nombre: 'Biblias Personalizadas',
+  titulo: 'Restauración y personalización de Biblias',
   href: '/biblias-personalizadas',
-  descripcion: 'Elige una Biblia y agrega el nombre que quieres en la portada.'
+  descripcion: 'Envíanos tu Biblia para repararla y personalizar su portada con el nombre que elijas.'
 } as const;
 
 export const LINEAS = {

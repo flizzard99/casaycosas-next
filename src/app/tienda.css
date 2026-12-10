@@ -770,83 +770,53 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
   font-size: clamp(.95rem, 1.4vw, 1.12rem);
   line-height: 1.65;
 }
-.biblia-coverflow { min-width: 0; container-type: inline-size; }
-.biblia-coverflow-stage {
+.biblia-muslin { min-width: 0; container-type: inline-size; }
+.biblia-muslin-escenario {
   position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  height: clamp(14.5rem, 74cqw, 28rem);
-  perspective: 1600px;
-  touch-action: pan-y pinch-zoom;
-}
-.biblia-coverflow-escena {
-  position: relative;
-  height: 100%;
-  transform-style: preserve-3d;
-}
-.biblia-coverflow-foto {
-  --separacion: clamp(3.35rem, 25cqw, 15rem);
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(56%, 21.5rem);
-  aspect-ratio: 4 / 5;
+  height: clamp(16rem, 83cqw, 32rem);
   overflow: hidden;
   border: 1px solid var(--shop-line);
-  border-radius: clamp(.65rem, 1.8vw, 1.3rem);
-  background: var(--shop-bg);
-  box-shadow: 0 1rem 2.5rem rgb(27 18 35 / 23%);
-  transform: translate(-50%, -50%) translateX(calc(var(--distancia) * var(--separacion)))
-    translateZ(calc(var(--distancia-absoluta) * -240px))
-    rotateY(calc(var(--distancia) * -12deg)) rotateZ(calc(var(--distancia) * 8deg))
-    scale(calc(1 - var(--distancia-absoluta) * .16));
-  transition: transform var(--movimiento) cubic-bezier(.22, 1, .36, 1);
+  border-radius: 1.35rem;
+  background: radial-gradient(ellipse at 55% 30%, var(--shop-surface), var(--shop-subtle));
 }
-.biblia-coverflow-foto img { object-fit: cover; user-select: none; }
-.biblia-coverflow-foto::after {
-  content: '';
+.biblia-muslin-escenario:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 3px; }
+.biblia-muslin-escenario canvas {
   position: absolute;
   inset: 0;
-  background: #000;
-  opacity: .4;
-  transition: opacity var(--movimiento) cubic-bezier(.22, 1, .36, 1);
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+}
+.biblia-muslin-escenario[data-animada='true'] { touch-action: pan-y pinch-zoom; cursor: grab; }
+.biblia-muslin-escenario[data-animada='true']:active { cursor: grabbing; }
+.biblia-muslin-escenario[data-animada='true'] canvas { opacity: 1; }
+.biblia-muslin-fotos {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  gap: clamp(.6rem, 2cqw, 1rem);
+  overflow-x: auto;
+  padding-inline: 19%;
+  scroll-padding-inline: 19%;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+.biblia-muslin-escenario[data-animada='true'] .biblia-muslin-fotos {
+  opacity: 0;
   pointer-events: none;
 }
-.biblia-coverflow-foto[aria-current='true']::after { opacity: 0; }
-.biblia-coverflow-foto:focus-visible, .biblia-coverflow-controles button:focus-visible {
-  outline: 2px solid var(--shop-accent);
-  outline-offset: 3px;
-}
-.biblia-coverflow-controles {
-  position: relative;
-  display: grid;
-  width: min(23rem, 100%);
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: clamp(.35rem, 1.4vw, .75rem);
-  margin-inline: auto;
+.biblia-muslin-fotos li { flex: 0 0 73%; height: 86%; scroll-snap-align: center; }
+.biblia-muslin-fotos img { width: 100%; height: 100%; border-radius: .65rem; object-fit: contain; }
+.biblia-muslin-caption {
+  margin-top: .65rem;
+  color: var(--shop-muted);
+  font-size: .78rem;
   text-align: center;
 }
-.biblia-coverflow-controles button {
-  width: 2.75rem;
-  height: 2.75rem;
-  border: 1px solid var(--shop-line);
-  border-radius: 50%;
-  background: var(--shop-surface);
-  color: var(--shop-accent);
-  font-size: 1.15rem;
-}
-.biblia-coverflow-controles button:hover { border-color: var(--shop-accent); }
-.biblia-coverflow-controles strong, .biblia-coverflow-controles p span { display: block; }
-.biblia-coverflow-controles strong { font-size: .9rem; }
-.biblia-coverflow-controles p span { color: var(--shop-muted); font-size: .73rem; }
-.biblia-coverflow-reproducir[hidden] { display: none; }
 
 @media (min-width: 48rem) {
   .biblia-personalizada-layout { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .biblia-coverflow-foto, .biblia-coverflow-foto::after { transition: none; }
 }
 @media (min-width: 48rem) {
   .shop-section-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

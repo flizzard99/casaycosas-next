@@ -49,7 +49,7 @@ export default function ProductCard({ producto }: { producto: Producto }) {
           )}
           {sinStock && (
             <div className="absolute left-2 top-2 rounded-md shop-stock-badge px-2 py-1">
-              <span className="text-xs font-semibold uppercase tracking-wide">Agotado</span>
+              <span className="text-xs font-semibold uppercase tracking-wide">{personalizable ? 'Sin cupos' : 'Agotado'}</span>
             </div>
           )}
           {tieneVarias && !sinStock && (
@@ -68,7 +68,7 @@ export default function ProductCard({ producto }: { producto: Producto }) {
           <PrecioProducto producto={producto} className="text-base font-semibold shop-accent" />
           {enOferta && <span className="shop-offer-badge rounded px-1.5 text-xs font-semibold" aria-hidden="true">Oferta</span>}
         </div>
-        {comprable && esStockBajo(producto.stock) && <p className="mt-2 text-xs font-semibold shop-danger">Últimas Unidades</p>}
+        {comprable && esStockBajo(producto.stock) && <p className="mt-2 text-xs font-semibold shop-danger">{personalizable ? 'Últimos cupos' : 'Últimas Unidades'}</p>}
         {comprable && !sinStock && !producto.variantes.length && !personalizable && (
           <div className="flex items-center justify-center gap-2 mt-3">
               <button
@@ -92,7 +92,7 @@ export default function ProductCard({ producto }: { producto: Producto }) {
           )}
           {(personalizable || producto.variantes.length > 0) && comprable && !sinStock ? (
             <Link href={`/producto/${producto.id}`} prefetch={false} className="shop-button mt-3 px-2 py-2 text-xs">
-              {personalizable ? 'Personalizar Biblia' : `Elegir ${tipoVariantes(producto.variantes).toLowerCase()}`}
+              {personalizable ? 'Ver restauración' : `Elegir ${tipoVariantes(producto.variantes).toLowerCase()}`}
             </Link>
           ) : (
           <button

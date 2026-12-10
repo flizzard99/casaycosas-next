@@ -60,12 +60,18 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
 
           {sinStock && (
             <span className="shop-stock-badge mt-1 self-start rounded px-2 py-1 text-xs font-semibold">
-              Agotado
+              {personalizable ? 'Sin cupos' : 'Agotado'}
             </span>
           )}
 
           {producto.description && (
             <p className="shop-muted mt-5 whitespace-pre-wrap break-words text-sm leading-relaxed">{producto.description}</p>
+          )}
+          {personalizable && (
+            <p className="shop-panel mt-5 rounded-lg border p-3 text-sm leading-relaxed">
+              Restauramos y personalizamos la Biblia que nos envíes. <a href={tienda.whatsappUrl} target="_blank" rel="noopener noreferrer"
+                className="shop-accent font-semibold underline underline-offset-4">Coordina la entrega por WhatsApp</a> antes de enviarla.
+            </p>
           )}
 
           {requiereVariante && (
@@ -82,19 +88,19 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
           )}
           {personalizable && comprable && !sinStock && (
             <div className="mt-6 grid max-w-sm gap-2 text-sm">
-              <label htmlFor={nombreId} className="font-semibold">Nombre para personalizar la Biblia</label>
+              <label htmlFor={nombreId} className="font-semibold">Nombre para la portada</label>
               <input id={nombreId} type="text" value={nombre} maxLength={MAX_NOMBRE_PERSONALIZADO}
                 onChange={(event) => { setNombre(event.target.value); setAgregado(false); }}
                 autoComplete="off" required aria-invalid={nombreInvalido} aria-describedby={`${nombreId}-ayuda`}
                 className="shop-control min-h-11 w-full rounded-lg border px-3 text-base" />
               <p id={`${nombreId}-ayuda`} className={nombreInvalido ? 'shop-danger text-xs' : 'shop-muted text-xs'}>
                 {nombreInvalido ? 'Escribe un nombre usando letras, espacios, guiones, apóstrofos o puntos.' :
-                  'Obligatorio. Si quieres nombres distintos, agrega cada Biblia por separado.'}
+                  'Obligatorio. Si enviarás Biblias con nombres distintos, agrega cada restauración por separado.'}
               </p>
             </div>
           )}
           {comprable && !sinStock && <p role="status" className={ultimasUnidades ? 'mt-3 text-xs font-semibold shop-danger' : 'sr-only'}>
-            {ultimasUnidades ? 'Últimas Unidades' : ''}
+            {ultimasUnidades ? (personalizable ? 'Últimos cupos' : 'Últimas Unidades') : ''}
           </p>}
 
           {comprable && !sinStock && maxQty > 0 && (
@@ -141,8 +147,9 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
               }}
               className="shop-button flex-1"
             >
-              {!comprable ? 'No disponible para compra' : sinStock ? 'Sin stock' : requiereVariante && !variante ? indicacion :
-                agregado ? '✓ Agregado al carrito' : personalizable && !maxQty ? 'Ya agregaste todas las unidades disponibles' : 'Agregar al carrito'}
+              {!comprable ? 'No disponible para compra' : sinStock ? (personalizable ? 'Sin cupos' : 'Sin stock') : requiereVariante && !variante ? indicacion :
+                agregado ? '✓ Agregado al carrito' : personalizable && !maxQty ? 'Ya agregaste todos los cupos disponibles' :
+                  personalizable ? 'Agregar restauración al carrito' : 'Agregar al carrito'}
             </button>
           </div>
 
