@@ -770,45 +770,38 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
   font-size: clamp(.95rem, 1.4vw, 1.12rem);
   line-height: 1.65;
 }
-.biblia-muslin { min-width: 0; container-type: inline-size; }
-.biblia-muslin-escenario {
+.biblia-carrusel { min-width: 0; container-type: inline-size; }
+.biblia-carrusel-escenario {
   position: relative;
-  height: clamp(16rem, 83cqw, 32rem);
+  height: clamp(14rem, 76cqw, 29rem);
   overflow: hidden;
-  border: 1px solid var(--shop-line);
-  border-radius: 1.35rem;
-  background: radial-gradient(ellipse at 55% 30%, var(--shop-surface), var(--shop-subtle));
+  isolation: isolate;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
 }
-.biblia-muslin-escenario:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 3px; }
-.biblia-muslin-escenario canvas {
+.biblia-carrusel-escenario:focus-visible { outline: 2px solid var(--shop-accent); outline-offset: 3px; border-radius: 1rem; }
+.biblia-carrusel-escenario li {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  opacity: 0;
+  inset: 50% auto auto 50%;
+  width: 12.2%;
+  height: 68%;
+  overflow: hidden;
+  border-radius: .4rem;
+  transform: translate(calc(-50% + var(--distancia) * 24cqw), -50%);
+  cursor: pointer;
 }
-.biblia-muslin-escenario[data-animada='true'] { touch-action: pan-y pinch-zoom; cursor: grab; }
-.biblia-muslin-escenario[data-animada='true']:active { cursor: grabbing; }
-.biblia-muslin-escenario[data-animada='true'] canvas { opacity: 1; }
-.biblia-muslin-fotos {
-  display: flex;
+.biblia-carrusel-escenario li[aria-current='true'] { width: 52%; height: 92%; }
+.biblia-carrusel-escenario img {
+  position: absolute;
+  left: 50%;
+  width: 52cqw;
   height: 100%;
-  align-items: center;
-  gap: clamp(.6rem, 2cqw, 1rem);
-  overflow-x: auto;
-  padding-inline: 19%;
-  scroll-padding-inline: 19%;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
-}
-.biblia-muslin-escenario[data-animada='true'] .biblia-muslin-fotos {
-  opacity: 0;
+  max-width: none;
+  transform: translateX(-50%);
+  object-fit: contain;
   pointer-events: none;
 }
-.biblia-muslin-fotos li { flex: 0 0 73%; height: 86%; scroll-snap-align: center; }
-.biblia-muslin-fotos img { width: 100%; height: 100%; border-radius: .65rem; object-fit: contain; }
-.biblia-muslin-caption {
+.biblia-carrusel-caption {
   margin-top: .65rem;
   color: var(--shop-muted);
   font-size: .78rem;

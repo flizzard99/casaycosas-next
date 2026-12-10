@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import BibliaMuslinParade from '@/components/BibliaMuslinParade';
+import BibliaCoverflowCarousel from '@/components/BibliaCoverflowCarousel';
 import CartDrawer from '@/components/CartDrawer';
 import Footer from '@/components/Footer';
 import Header from '@/components/Header';
@@ -40,7 +40,7 @@ export default async function BibliasPersonalizadasPage() {
                 {!!productos?.length && <Link href="#servicio" className="shop-accent text-sm font-semibold underline underline-offset-4">Ver servicio</Link>}
               </div>
             </div>
-            <BibliaMuslinParade />
+            <BibliaCoverflowCarousel />
           </div>
         </div>
         <section id="servicio" className="store-shell scroll-mt-32 py-10 sm:py-16" aria-labelledby="servicio-biblias">
