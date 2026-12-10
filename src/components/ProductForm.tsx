@@ -1,11 +1,11 @@
 'use client';
 
 import AdminIcon from './AdminIcon';
-import { categoriasDeLinea, errorNombreCategoria, LINEAS, SUBCATEGORIAS_SUGERIDAS, claveSubcategoria, grupoProducto, lineaProducto, nombresSubcategorias, type Linea } from '@/lib/lineas';
+import { categoriasDeLinea, errorNombreCategoria, LINEAS, SUBCATEGORIAS_SUGERIDAS, claveSubcategoria, grupoProducto, lineaProducto, nombresSubcategorias, productoEnLinea, subcategoriaProducto, type Linea } from '@/lib/lineas';
 import { nombreCategoria } from '@/lib/categorias';
 import { useEffect, useId, useState, useRef } from 'react';
 import { prepararArchivoDiseno } from '@/lib/imagenDiseno';
-import type { Producto, Variante } from '@/lib/types';
+import type { Producto, SeccionesAdicionales, Variante } from '@/lib/types';
 import { etiquetaVariante } from '@/lib/variantes';
 import { adminFetch } from '@/lib/adminFetch';
 import { MAX_PRODUCT_IMAGES, MAX_UPLOAD_BYTES, MAX_UPLOAD_DIRECT_BYTES } from '@/lib/uploadLimits';
@@ -55,6 +55,7 @@ export default function ProductForm({ producto, productos, onGuardado, onCancela
   const [category, setCategory] = useState(producto?.category || '');
   const lineaInicial = producto ? producto.lineaCategoria ?? lineaProducto(producto) : 'matera';
   const [linea, setLinea] = useState<Linea>(lineaInicial);
+  const [seccionesAdicionales, setSeccionesAdicionales] = useState<SeccionesAdicionales>(producto?.seccionesAdicionales ?? {});
   const [nuevaCategoria, setNuevaCategoria] = useState<string | null>(null);
   const [subcategoria, setSubcategoria] = useState(producto?.subcategoria || '');
   const [nuevaSubcategoria, setNuevaSubcategoria] = useState<string | null>(null);
@@ -75,9 +76,9 @@ export default function ProductForm({ producto, productos, onGuardado, onCancela
     ? categoriaAnterior : categoriaFinal;
   const existentes = nombresSubcategorias([
     ...(categoriaFinal === producto?.category && linea === lineaInicial ? [producto.subcategoria] : []),
-    ...productos.filter((p) => (p.lineaCategoria ?? lineaProducto(p)) === linea &&
+    ...productos.filter((p) => productoEnLinea(p, linea) &&
         claveSubcategoria(grupoProducto(p, linea)) === claveSubcategoria(categoriaCatalogo))
-      .map((p) => p.subcategoria)
+      .map((p) => subcategoriaProducto(p, linea))
   ]);
   const sugeridas = (SUBCATEGORIAS_SUGERIDAS[categoriaCatalogo] ?? []).filter((sugerencia) =>
     !existentes.some((nombre) => claveSubcategoria(nombre) === claveSubcategoria(sugerencia))
@@ -297,6 +298,7 @@ export default function ProductForm({ producto, productos, onGuardado, onCancela
         description,
         category: categoriaFinal.trim(),
         lineaCategoria: nuevaCategoria !== null || linea !== lineaInicial || categoriaFinal !== producto?.category ? linea : undefined,
+        seccionesAdicionales: Object.fromEntries(Object.entries(seccionesAdicionales).filter(([seccion]) => seccion !== linea)),
         subcategoria: [...existentes, ...sugeridas].find((nombre) => claveSubcategoria(nombre) === claveSubcategoria(nombreSubcategoria)) ?? nombreSubcategoria,
         ordenCatalogo: posicion === '' ? null : Number(posicion),
         price: Number(price),
@@ -450,6 +452,51 @@ export default function ProductForm({ producto, productos, onGuardado, onCancela
             {linea === 'remate' && categoriaFinal && (categoriaFinal !== producto?.category || linea !== lineaInicial) && (
               <p className="mb-3 text-xs text-verde-noche/75">Esta categoría asigna el producto a {LINEAS.remate.nombre} al guardar.</p>
             )}
+            <details className="rounded-lg border border-verde-noche/15 px-3 py-2">
+              <summary className="cursor-pointer text-sm font-semibold">Secciones adicionales</summary>
+              <p className="my-2 text-xs text-verde-noche/75">Selecciona una categoría para mostrar este producto en otra sección. El precio y el stock se comparten.</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(Object.keys(LINEAS) as Linea[]).filter(seccion => seccion !== linea).map(seccion => {
+                  const asignacion = seccionesAdicionales[seccion];
+                  const categorias = categoriasDeLinea(seccion, productos);
+                  const sugerencias = asignacion && SUBCATEGORIAS_SUGERIDAS[asignacion.categoria];
+                  const opciones = asignacion?.categoria
+                    ? nombresSubcategorias([
+                      ...productos.filter(p => productoEnLinea(p, seccion) &&
+                        claveSubcategoria(grupoProducto(p, seccion)) === claveSubcategoria(asignacion.categoria))
+                        .map(p => subcategoriaProducto(p, seccion)),
+                      ...(Array.isArray(sugerencias) ? sugerencias : []),
+                      asignacion.subcategoria
+                    ])
+                    : [];
+                  return (
+                    <div key={seccion} className="grid min-w-0 content-start gap-2">
+                      <label className="grid gap-1 text-sm font-medium">Categoría en {LINEAS[seccion].nombre}
+                        <select value={asignacion?.categoria ?? ''} onChange={event => {
+                          const categoria = event.target.value;
+                          setSeccionesAdicionales(prev => ({ ...prev, [seccion]: categoria ? { categoria, subcategoria: '' } : undefined }));
+                        }} className="min-h-11 min-w-0 rounded-lg border border-verde-noche/20 bg-white px-3 text-sm">
+                          <option value="">No mostrar</option>
+                          {asignacion && !categorias.includes(asignacion.categoria) && <option>{asignacion.categoria}</option>}
+                          {categorias.map(grupo => <option key={grupo}>{grupo}</option>)}
+                        </select>
+                      </label>
+                      {asignacion && opciones.length > 0 && (
+                        <label className="grid gap-1 text-sm font-medium">Subcategoría en {LINEAS[seccion].nombre}
+                          <select value={asignacion.subcategoria} onChange={event => {
+                            const subcategoria = event.target.value;
+                            setSeccionesAdicionales(prev => ({ ...prev, [seccion]: { ...asignacion, subcategoria } }));
+                          }} className="min-h-11 min-w-0 rounded-lg border border-verde-noche/20 bg-white px-3 text-sm">
+                            <option value="">Sin subcategoría</option>
+                            {opciones.map(opcion => <option key={opcion}>{opcion}</option>)}
+                          </select>
+                        </label>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </details>
           </section>
 
           <details className="group rounded-xl border border-verde-noche/15 bg-white">

@@ -38,7 +38,7 @@ export const LINEAS = {
 } as const;
 
 export type Linea = keyof typeof LINEAS;
-type ProductoDeLinea = Pick<Producto, 'category' | 'name'> & Partial<Pick<Producto, 'remate' | 'lineaCategoria'>>;
+type ProductoDeLinea = Pick<Producto, 'category' | 'name'> & Partial<Pick<Producto, 'remate' | 'lineaCategoria' | 'seccionesAdicionales' | 'subcategoria'>>;
 
 export const SUBCATEGORIAS_SUGERIDAS: Record<string, readonly string[]> = {
   'Yerbas Mate': ['Tradicionales', 'Premium', 'Suaves', 'Compuestas', 'Saborizadas'],
@@ -118,6 +118,8 @@ export function lineaProducto(producto: ProductoDeLinea): Linea {
 
 export function grupoProducto(producto: ProductoDeLinea, linea: Linea) {
   if (producto.lineaCategoria === linea) return producto.category;
+  const adicional = producto.seccionesAdicionales?.[linea];
+  if (adicional) return adicional.categoria;
   const definida = categoriaDefinida(producto.category);
   if (definida?.linea === linea) return definida.grupo;
   const nombre = normalizarBusqueda(producto.name);
@@ -139,14 +141,24 @@ export function grupoProducto(producto: ProductoDeLinea, linea: Linea) {
   return 'Papelería y Accesorios';
 }
 
+export function productoEnLinea(producto: ProductoDeLinea, linea: Linea) {
+  return lineaProducto(producto) === linea || Boolean(producto.seccionesAdicionales?.[linea]);
+}
+
+export function subcategoriaProducto(producto: ProductoDeLinea, linea: Linea) {
+  return (producto.lineaCategoria !== linea ? producto.seccionesAdicionales?.[linea]?.subcategoria : undefined)
+    ?? producto.subcategoria ?? '';
+}
+
 export function categoriasDeLinea(linea: Linea, productos: readonly ProductoDeLinea[]) {
   const base = LINEAS[linea].grupos;
   const existentes = new Set(base.map(claveSubcategoria));
-  const personalizadas = productos.filter(p => p.lineaCategoria === linea && !existentes.has(claveSubcategoria(p.category)));
-  return [...base, ...nombresSubcategorias(personalizadas.map(p => p.category))];
+  const personalizadas = productos.filter(p => productoEnLinea(p, linea)).map(p => grupoProducto(p, linea))
+    .filter(grupo => !existentes.has(claveSubcategoria(grupo)));
+  return [...base, ...nombresSubcategorias(personalizadas)];
 }
 
 export function requiereNombrePersonalizado(producto: ProductoDeLinea) {
-  return lineaProducto(producto) === 'cristiana' &&
+  return productoEnLinea(producto, 'cristiana') &&
     claveSubcategoria(grupoProducto(producto, 'cristiana')) === claveSubcategoria(BIBLIAS_PERSONALIZADAS.nombre);
 }

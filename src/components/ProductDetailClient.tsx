@@ -1,6 +1,6 @@
 'use client';
 
-import { BIBLIAS_PERSONALIZADAS, grupoProducto, LINEAS, requiereNombrePersonalizado, type Linea } from '@/lib/lineas';
+import { BIBLIAS_PERSONALIZADAS, grupoProducto, LINEAS, requiereNombrePersonalizado, subcategoriaProducto, type Linea } from '@/lib/lineas';
 import { useId, useState } from 'react';
 import Link from 'next/link';
 import { cantidadReservadaEnCarrito, useCart } from '@/context/CartContext';
@@ -26,6 +26,7 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
   const nombreId = useId();
   const [nombre, setNombre] = useState('');
   const personalizable = requiereNombrePersonalizado(producto);
+  const subcategoria = subcategoriaProducto(producto, linea);
   const coleccion = personalizable ? BIBLIAS_PERSONALIZADAS : LINEAS[linea];
   const nombrePersonalizado = personalizable ? normalizarNombrePersonalizado(nombre) : undefined;
   const nombreInvalido = Boolean(nombre && !nombrePersonalizado);
@@ -51,7 +52,7 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
         <ProductCarousel productoId={producto.id} images={imagenes} alt={producto.name} />
 
         <div className="flex flex-col md:py-6">
-          <div className="shop-accent text-sm font-semibold">{grupoProducto(producto, linea)}{producto.subcategoria ? ` · ${producto.subcategoria}` : ''}</div>
+          <div className="shop-accent text-sm font-semibold">{grupoProducto(producto, linea)}{subcategoria ? ` · ${subcategoria}` : ''}</div>
           <h1 className="shop-display balance-text mt-2 text-3xl sm:text-4xl">{producto.name}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <PrecioProducto producto={producto} className="shop-accent text-2xl font-semibold" />
@@ -180,7 +181,7 @@ export default function ProductDetailClient({ linea, producto, relacionados = []
           <h2 className="shop-display text-2xl mb-6">Te puede interesar</h2>
           <div className="store-grid">
             {relacionados.map((p) => (
-              <ProductCard key={p.id} producto={p} />
+              <ProductCard key={p.id} producto={p} linea={linea} />
             ))}
           </div>
         </div>

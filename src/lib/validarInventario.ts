@@ -1,5 +1,5 @@
 import { categoriaDefinida, errorNombreCategoria, LINEAS, normalizarBusqueda, type Linea } from './lineas';
-import type { Variante } from './types';
+import type { SeccionesAdicionales, Variante } from './types';
 
 export const esVarianteId = (id: unknown): id is string =>
   typeof id === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id);
@@ -17,6 +17,22 @@ export function validarInventario(data: Record<string, unknown>) {
     const error = errorNombreCategoria(nombre, data.lineaCategoria as Linea);
     if (error) return error;
     data.category = categoriaDefinida(nombre)?.grupo ?? nombre;
+  }
+  if (data.seccionesAdicionales !== undefined) {
+    const entradas = data.seccionesAdicionales;
+    if (!entradas || typeof entradas !== 'object' || Array.isArray(entradas)) return 'Revisa las secciones adicionales.';
+    const secciones: SeccionesAdicionales = {};
+    for (const [linea, grupo] of Object.entries(entradas)) {
+      if (!Object.hasOwn(LINEAS, linea) || linea === data.lineaCategoria ||
+        !grupo || typeof grupo.categoria !== 'string' || typeof grupo.subcategoria !== 'string' || grupo.subcategoria.trim().length > 80) {
+        return 'Revisa las categorías y subcategorías de las secciones adicionales.';
+      }
+      const categoria = grupo.categoria.trim().replace(/\s+/g, ' ');
+      const error = errorNombreCategoria(categoria, linea as Linea);
+      if (error) return error;
+      secciones[linea as Linea] = { categoria: categoriaDefinida(categoria)?.grupo ?? categoria, subcategoria: grupo.subcategoria.trim() };
+    }
+    data.seccionesAdicionales = secciones;
   }
   const precio = data.price ?? 0;
   const oferta = data.precioOferta;

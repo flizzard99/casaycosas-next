@@ -3,7 +3,7 @@
 import AdminIcon from './AdminIcon';
 import { useState } from 'react';
 import { adminFetch } from '@/lib/adminFetch';
-import { categoriasDeLinea, claveSubcategoria, grupoProducto, LINEAS, lineaProducto, nombresSubcategorias, type Linea } from '@/lib/lineas';
+import { categoriasDeLinea, claveSubcategoria, grupoProducto, LINEAS, productoEnLinea, subcategoriaProducto, nombresSubcategorias, type Linea } from '@/lib/lineas';
 import type { Config, OrdenSubcategorias, Producto } from '@/lib/types';
 
 function OrderListEditor({
@@ -132,8 +132,8 @@ export default function CategoryOrderEditor({
   const [grupo, setGrupo] = useState<string>(LINEAS.matera.grupos[0]);
   const categorias = categoriasDeLinea(linea, productos);
   const nombres = nombresSubcategorias(
-    productos.filter(producto => lineaProducto(producto) === linea && claveSubcategoria(grupoProducto(producto, linea)) === claveSubcategoria(grupo))
-      .map(producto => producto.subcategoria),
+    productos.filter(producto => productoEnLinea(producto, linea) && claveSubcategoria(grupoProducto(producto, linea)) === claveSubcategoria(grupo))
+      .map(producto => subcategoriaProducto(producto, linea)),
     ordenSubcategorias[linea]?.[grupo]
   );
   const claseSelector = 'min-h-11 w-full min-w-0 rounded-lg border border-verde-noche/20 bg-white px-3 text-sm font-normal';

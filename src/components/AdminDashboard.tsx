@@ -1,7 +1,7 @@
 'use client';
 
 import AdminIcon from './AdminIcon';
-import { categoriasDeLinea, LINEAS, claveSubcategoria, grupoProducto, lineaProducto, nombresSubcategorias, normalizarBusqueda, type Linea } from '@/lib/lineas';
+import { categoriasDeLinea, LINEAS, claveSubcategoria, grupoProducto, lineaProducto, productoEnLinea, subcategoriaProducto, nombresSubcategorias, normalizarBusqueda, type Linea } from '@/lib/lineas';
 import { compararOrdenCatalogo, compararRecientes } from '@/lib/ordenCatalogo';
 import { destacadosDeLinea, TITULO_DESTACADOS } from '@/lib/destacados';
 import { precioActual } from '@/lib/precios';
@@ -282,7 +282,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     }
   }, [codigoPedido, cargandoPedidos, enfocarPedido]);
 
-  const publicables = useMemo(() => productos.filter((producto) => producto.visible && lineaProducto(producto) === lineaDestacados), [productos, lineaDestacados]);
+  const publicables = useMemo(() => productos.filter((producto) => producto.visible && productoEnLinea(producto, lineaDestacados)), [productos, lineaDestacados]);
   const destacados = destacadosDeLinea(featured, lineaDestacados, publicables);
   const totalCategorias = (Object.keys(LINEAS) as Linea[]).reduce((total, linea) => total + categoriasDeLinea(linea, productos).length, 0);
 
@@ -296,18 +296,18 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     const { linea, grupo } = categoriaFiltro;
     if (!linea) return [];
     return nombresSubcategorias(productos
-      .filter((p) => lineaProducto(p) === linea && claveSubcategoria(grupoProducto(p, linea)) === claveSubcategoria(grupo))
-      .map((p) => p.subcategoria), ordenSubcategorias[linea]?.[grupo]);
+      .filter((p) => productoEnLinea(p, linea) && claveSubcategoria(grupoProducto(p, linea)) === claveSubcategoria(grupo))
+      .map((p) => subcategoriaProducto(p, linea)), ordenSubcategorias[linea]?.[grupo]);
   }, [productos, categoriaFiltro, ordenSubcategorias]);
 
   const filtrados = useMemo(() => {
     const term = normalizarBusqueda(busqueda);
     let result = productos.filter((p) => {
-      const linea = lineaProducto(p);
+      const linea = categoriaFiltro.linea || lineaProducto(p);
       const grupo = grupoProducto(p, linea);
-      const porCategoria = (!categoriaFiltro.linea || linea === categoriaFiltro.linea) &&
+      const porCategoria = (!categoriaFiltro.linea || productoEnLinea(p, categoriaFiltro.linea)) &&
         (!categoriaFiltro.grupo || claveSubcategoria(grupo) === claveSubcategoria(categoriaFiltro.grupo)) &&
-        (!categoriaFiltro.subcategoria || claveSubcategoria(p.subcategoria) === claveSubcategoria(categoriaFiltro.subcategoria));
+        (!categoriaFiltro.subcategoria || claveSubcategoria(subcategoriaProducto(p, linea)) === claveSubcategoria(categoriaFiltro.subcategoria));
       const porTexto = !term || normalizarBusqueda(`${p.name} ${p.category} ${grupo} ${p.subcategoria}`).includes(term);
       const porEstado =
         estadoFiltro === 'todos' ||
@@ -315,7 +315,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
         (estadoFiltro === 'en-stock' && p.stock > 0) ||
         (estadoFiltro === 'agotado' && p.stock <= 0) ||
         (estadoFiltro === 'ocultos' && !p.visible) ||
-        (estadoFiltro === 'remate' && linea === 'remate');
+        (estadoFiltro === 'remate' && productoEnLinea(p, 'remate'));
       return porCategoria && porTexto && porEstado;
     });
 
@@ -759,6 +759,9 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                               <h3 className="text-sm font-medium text-verde-noche line-clamp-2 leading-tight">{p.name}</h3>
                             </div>
                             <p className="mb-2 text-xs font-medium text-verde-oscuro">{LINEAS[linea].nombre} · {grupoProducto(p, linea)}{p.subcategoria ? ` · ${p.subcategoria}` : ''}</p>
+                            {(Object.keys(LINEAS) as Linea[]).filter(seccion => seccion !== linea && productoEnLinea(p, seccion)).map(seccion => (
+                              <p key={seccion} className="mb-1 text-xs text-verde-noche">También en {LINEAS[seccion].nombre} · {grupoProducto(p, seccion)}</p>
+                            ))}
                             {p.ordenCatalogo != null && <p className="mb-2 text-xs text-verde-noche/70">Posición en catálogo: {p.ordenCatalogo}</p>}
                             {p.catalogoRevisadoAt ? <p className="mb-2 text-xs font-semibold text-verde-oscuro">Ficha revisada</p> : (
                               <button type="button" disabled={!!ocupado} onClick={() => aprobarFicha(p)}
@@ -800,7 +803,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
                                 Eliminar
                               </button>
                             </div>
-                            {!remateAutomatico && <button type="button" onClick={() => alternarRemate(p)} disabled={!!ocupado}
+                            {!remateAutomatico && !p.seccionesAdicionales?.remate && <button type="button" onClick={() => alternarRemate(p)} disabled={!!ocupado}
                               aria-label={`${p.remate ? 'Quitar de' : 'Mover a'} ${LINEAS.remate.nombre}: ${p.name}`}
                               className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-2 text-xs font-semibold text-amber-950 hover:bg-amber-100 disabled:opacity-50">
                               <AdminIcon name="categorias" className="size-4" />

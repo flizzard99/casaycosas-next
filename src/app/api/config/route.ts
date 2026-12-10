@@ -7,7 +7,7 @@ import { getConfig, getFeaturedProducts, getProductosAdmin, saveConfig } from '@
 import { verifySessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
-import { categoriasDeLinea, claveSubcategoria, LINEAS, lineaProducto, type Linea } from '@/lib/lineas';
+import { categoriasDeLinea, claveSubcategoria, LINEAS, productoEnLinea, type Linea } from '@/lib/lineas';
 import { MAX_DESTACADOS, TITULO_DESTACADOS } from '@/lib/destacados';
 import { revalidarCatalogo } from '@/lib/revalidarCatalogo';
 
@@ -73,7 +73,7 @@ export async function PUT(req: NextRequest) {
         return NextResponse.json({ error: `Selecciona hasta ${MAX_DESTACADOS} productos distintos.` }, { status: 400 });
       }
       const productos = await getFeaturedProducts(productIds);
-      if (productos.length !== productIds.length || productos.some((producto) => lineaProducto(producto) !== linea)) {
+      if (productos.length !== productIds.length || productos.some((producto) => !productoEnLinea(producto, linea as Linea))) {
         return NextResponse.json({ error: 'Solo puedes destacar productos visibles de esta sección.' }, { status: 400 });
       }
       cambios.destacados = {

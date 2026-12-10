@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { BIBLIAS_PERSONALIZADAS, LINEAS, lineaProducto, type Linea } from '@/lib/lineas';
+import { BIBLIAS_PERSONALIZADAS, LINEAS, productoEnLinea, type Linea } from '@/lib/lineas';
 import { getConfig, getProductosPublicos } from '@/lib/db';
 import { destacadosDeLinea } from '@/lib/destacados';
 import Header from './Header';
@@ -16,7 +16,7 @@ export default async function ShopSection({ linea }: { linea: Linea }) {
   const diseno = config?.diseno[linea];
   const mostrarGuia = linea === 'matera' && !diseno?.imagen;
   const productos = listado.status === 'fulfilled'
-    ? listado.value.filter((producto) => lineaProducto(producto) === linea)
+    ? listado.value.filter((producto) => productoEnLinea(producto, linea))
     : [];
   const destacados = config && destacadosDeLinea(config, linea, productos);
 
@@ -72,7 +72,7 @@ export default async function ShopSection({ linea }: { linea: Linea }) {
             <p role="status" className="store-shell py-8">El catálogo está temporalmente fuera de servicio. Vuelve a intentarlo en unos minutos.</p>
           )}
         </section>
-        {destacados && <FeaturedGrid productos={destacados.productos} titulo={destacados.title} />}
+        {destacados && <FeaturedGrid productos={destacados.productos} titulo={destacados.title} linea={linea} />}
       </main>
       <Footer />
       <CartDrawer />

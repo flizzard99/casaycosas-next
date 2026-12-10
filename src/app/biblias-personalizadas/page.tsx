@@ -50,7 +50,7 @@ export default async function BibliasPersonalizadasPage() {
           </p>
           {productos?.length ? (
             <div className="store-grid">
-              {productos.map(producto => <ProductCard key={producto.id} producto={producto} />)}
+              {productos.map(producto => <ProductCard key={producto.id} producto={producto} linea="cristiana" />)}
             </div>
           ) : (
             <div className="shop-panel rounded-xl border p-5 sm:p-6">

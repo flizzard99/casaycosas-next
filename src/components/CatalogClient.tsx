@@ -1,6 +1,6 @@
 'use client';
 
-import { categoriasDeLinea, claveSubcategoria, grupoProducto, nombresSubcategorias, normalizarBusqueda, type Linea } from '@/lib/lineas';
+import { categoriasDeLinea, claveSubcategoria, grupoProducto, nombresSubcategorias, normalizarBusqueda, subcategoriaProducto, type Linea } from '@/lib/lineas';
 import { compararOrdenCatalogo, compararRecientes } from '@/lib/ordenCatalogo';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { esOferta, precioActual } from '@/lib/precios';
@@ -70,9 +70,10 @@ export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubc
       const grupo = grupoProducto(producto, linea);
       return {
         producto,
+        subcategoria: subcategoriaProducto(producto, linea),
         grupo: porClave.get(claveSubcategoria(grupo)) ?? grupo,
         oferta: linea !== 'remate' && esOferta(producto),
-        texto: normalizarBusqueda(`${producto.name} ${producto.category} ${producto.subcategoria} ${producto.description || ''}`)
+        texto: normalizarBusqueda(`${producto.name} ${producto.category} ${grupo} ${subcategoriaProducto(producto, linea)} ${producto.description || ''}`)
       };
     });
   }, [productos, linea, categorias]);
@@ -88,7 +89,7 @@ export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubc
       const subcategoriaSolicitada = (query.get('subcategoria') ?? '').slice(0, 80);
       const claveSubcategoriaSolicitada = claveSubcategoria(subcategoriaSolicitada);
       const subcategoriaValida = claveSubcategoriaSolicitada && categoria && categoria !== CATEGORIA_OFERTAS &&
-        indice.some(({ grupo, producto }) => grupo === categoria && claveSubcategoria(producto.subcategoria) === claveSubcategoriaSolicitada);
+        indice.some(({ grupo, subcategoria }) => grupo === categoria && claveSubcategoria(subcategoria) === claveSubcategoriaSolicitada);
       const pagina = Number(query.get('pagina'));
       setFiltros({
         busqueda: (query.get('q') ?? '').slice(0, 120),
@@ -126,16 +127,16 @@ export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubc
   const subcategorias = useMemo(() => {
     if (!filtros.categoria || filtros.categoria === CATEGORIA_OFERTAS) return [];
     return nombresSubcategorias(indice
-      .filter(({ grupo, producto }) => grupo === filtros.categoria && producto.subcategoria)
-      .map(({ producto }) => producto.subcategoria), ordenSubcategorias?.[filtros.categoria]);
+      .filter(({ grupo, subcategoria }) => grupo === filtros.categoria && subcategoria)
+      .map(({ subcategoria }) => subcategoria), ordenSubcategorias?.[filtros.categoria]);
   }, [indice, filtros.categoria, ordenSubcategorias]);
 
   const resultados = useMemo(() => {
     const palabras = normalizarBusqueda(filtros.busqueda).trim().split(/\s+/).filter(Boolean);
     const coincidencias = indice
-      .filter(({ producto, texto, grupo, oferta }) =>
+      .filter(({ producto, texto, grupo, oferta, subcategoria }) =>
         (!filtros.categoria || (filtros.categoria === CATEGORIA_OFERTAS ? oferta : grupo === filtros.categoria)) &&
-        (!filtros.subcategoria || claveSubcategoria(producto.subcategoria) === claveSubcategoria(filtros.subcategoria)) &&
+        (!filtros.subcategoria || claveSubcategoria(subcategoria) === claveSubcategoria(filtros.subcategoria)) &&
         (!filtros.disponibles || producto.stock > 0) &&
         palabras.every((palabra) => texto.includes(palabra)))
       .map(({ producto }) => producto);
@@ -226,7 +227,7 @@ export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubc
       <h2 className="sr-only">Resultados del catálogo</h2>
       {visibles.length ? (
         <div className="store-grid">
-          {visibles.map((producto) => <ProductCard key={producto.id} producto={producto} />)}
+          {visibles.map((producto) => <ProductCard key={producto.id} producto={producto} linea={linea} />)}
         </div>
       ) : (
         <div className="shop-panel rounded-2xl border p-6">

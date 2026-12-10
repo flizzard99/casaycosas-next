@@ -1,6 +1,6 @@
 'use client';
 
-import { grupoProducto, lineaProducto, requiereNombrePersonalizado } from '@/lib/lineas';
+import { grupoProducto, lineaProducto, requiereNombrePersonalizado, subcategoriaProducto, type Linea } from '@/lib/lineas';
 import { tipoVariantes } from '@/lib/variantes';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -14,11 +14,11 @@ import { esStockBajo } from '@/lib/stock';
 import PrecioProducto from './PrecioProducto';
 import ProductImagePlaceholder from './ProductImagePlaceholder';
 
-export default function ProductCard({ producto }: { producto: Producto }) {
+export default function ProductCard({ producto, linea = lineaProducto(producto) }: { producto: Producto; linea?: Linea }) {
   const { addItem } = useCart();
   const imagen = producto.images?.[0] || producto.image_url;
   const { url: imagenLimpia, encuadre } = parsearEncuadre(imagen);
-  const linea = lineaProducto(producto);
+  const subcategoria = subcategoriaProducto(producto, linea);
   const personalizable = requiereNombrePersonalizado(producto);
   const sinStock = producto.stock <= 0;
   const tieneVarias = (producto.images?.length || 0) > 1;
@@ -61,7 +61,7 @@ export default function ProductCard({ producto }: { producto: Producto }) {
       </Link>
       <div className="p-4 flex flex-col flex-1">
         <Link href={`/producto/${producto.id}`} prefetch={false}>
-          <div className="shop-muted text-xs font-medium">{grupoProducto(producto, linea)}{producto.subcategoria ? ` · ${producto.subcategoria}` : ''}</div>
+          <div className="shop-muted text-xs font-medium">{grupoProducto(producto, linea)}{subcategoria ? ` · ${subcategoria}` : ''}</div>
           <h3 className="mt-1 text-sm font-semibold leading-snug hover:underline sm:text-base">{producto.name}</h3>
         </Link>
         <div className="mt-2 flex flex-1 flex-wrap content-start items-baseline gap-x-2 gap-y-1">

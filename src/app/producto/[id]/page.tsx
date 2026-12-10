@@ -1,5 +1,5 @@
 import { precioActual } from '@/lib/precios';
-import { LINEAS, lineaProducto } from '@/lib/lineas';
+import { LINEAS, lineaProducto, productoEnLinea } from '@/lib/lineas';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { cache } from 'react';
@@ -44,7 +44,7 @@ export default async function ProductoPage({ params }: { params: Promise<{ id: s
   try {
     const todos = await getProductosPublicos();
     relacionados = todos
-      .filter((p) => lineaProducto(p) === linea && p.id !== producto.id && p.stock > 0)
+      .filter((p) => productoEnLinea(p, linea) && p.id !== producto.id && p.stock > 0)
       .slice(0, 4);
   } catch {
     relacionados = [];

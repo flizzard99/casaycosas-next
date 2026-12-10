@@ -1,6 +1,7 @@
 import type { Linea } from './lineas';
 
 export type Variante = { id: string; color?: string; talla?: string; stock: number };
+export type SeccionesAdicionales = Partial<Record<Linea, { categoria: string; subcategoria: string }>>;
 
 export type Producto = {
   id: number;
@@ -8,6 +9,7 @@ export type Producto = {
   description: string;
   category: string;
   lineaCategoria?: Linea;
+  seccionesAdicionales?: SeccionesAdicionales;
   subcategoria: string;
   ordenCatalogo?: number | null;
   image_url: string;
@@ -29,6 +31,7 @@ export type ProductoInput = {
   description?: string;
   category: string;
   lineaCategoria?: Linea;
+  seccionesAdicionales?: SeccionesAdicionales;
   subcategoria?: string;
   ordenCatalogo?: number | null;
   image_url?: string;
