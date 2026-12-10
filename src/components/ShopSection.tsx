@@ -14,6 +14,7 @@ export default async function ShopSection({ linea }: { linea: Linea }) {
   const [listado, configuracion] = await Promise.allSettled([getProductosPublicos(), getConfig()]);
   const config = configuracion.status === 'fulfilled' ? configuracion.value : undefined;
   const diseno = config?.diseno[linea];
+  const mostrarGuia = linea === 'matera' && !diseno?.imagen;
   const productos = listado.status === 'fulfilled'
     ? listado.value.filter((producto) => lineaProducto(producto) === linea)
     : [];
@@ -41,13 +42,23 @@ export default async function ShopSection({ linea }: { linea: Linea }) {
                 )}
               </div>
             </div>
-            <div className="shop-section-photo">
-              <Image src={diseno?.imagen || coleccion.imagen} alt={diseno?.imagen ? `Imagen de ${coleccion.nombre}` : coleccion.alt} fill
-                sizes="(min-width: 1280px) 520px, (min-width: 768px) 44vw, 88vw" priority />
-              {linea !== 'remate' && <span className="shop-mascot-mark">
-                <Image src="/oveja-logo.png" alt="" width={52} height={54} unoptimized />
-              </span>}
-            </div>
+            {mostrarGuia ? (
+              <figure className="min-w-0">
+                <Image src={coleccion.imagen} alt={coleccion.alt} width={1440} height={960}
+                  className="h-auto w-full rounded-[.9rem]" sizes="(min-width: 1280px) 580px, (min-width: 768px) 44vw, 92vw" preload />
+                <figcaption className="mt-2 text-right text-xs font-semibold">
+                  <a href={coleccion.imagen} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center underline underline-offset-4">Ampliar guía</a>
+                </figcaption>
+              </figure>
+            ) : (
+              <div className="shop-section-photo">
+                <Image src={diseno?.imagen || coleccion.imagen} alt={diseno?.imagen ? `Imagen de ${coleccion.nombre}` : coleccion.alt} fill
+                  sizes="(min-width: 1280px) 520px, (min-width: 768px) 44vw, 88vw" priority />
+                {linea !== 'remate' && <span className="shop-mascot-mark">
+                  <Image src="/oveja-logo.png" alt="" width={52} height={54} unoptimized />
+                </span>}
+              </div>
+            )}
           </div>
         </section>
         <section id="productos" className="shop-products scroll-mt-28">

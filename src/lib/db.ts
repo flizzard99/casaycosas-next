@@ -1128,11 +1128,15 @@ export async function getConfig(): Promise<Config> {
   const { rows } = await getPool().query("SELECT key, value FROM config WHERE key IN ('category_order', 'category_order_by_line', 'subcategory_order', 'featured', 'featured_by_line', 'diseno')");
   const config = Object.fromEntries(rows.map(({ key, value }) => [key, value]));
   const featured = config.featured;
+  const diseno: Config['diseno'] = config.diseno ?? {};
+  if (diseno.matera?.imagen === 'https://images.casaycosas.qzz.io/product-images/1796680910165-ad379520.webp') {
+    diseno.matera = { ...diseno.matera, imagen: undefined };
+  }
   return {
     categoryOrder: config.category_order ?? [],
     ordenCategorias: config.category_order_by_line ?? {},
     ordenSubcategorias: config.subcategory_order ?? {},
-    diseno: config.diseno ?? {},
+    diseno,
     featured: {
       productIds: Array.isArray(featured?.productIds) ? [...new Set<number>(featured.productIds)].slice(0, MAX_DESTACADOS) : [],
       title: typeof featured?.title === 'string' && featured.title.trim() ? featured.title : TITULO_DESTACADOS

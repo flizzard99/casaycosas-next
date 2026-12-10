@@ -13,8 +13,8 @@ export const LINEAS = {
     href: '/matera',
     titulo: 'El ritual del mate',
     descripcion: 'Yerbas, Mate, Bombillas y Accesorios para preparar y compartir un buen mate.',
-    imagen: '/matera-algarrobo.webp',
-    alt: 'Mate de algarrobo con bombilla',
+    imagen: '/guia-preparar-mate.webp',
+    alt: 'Paso a paso para un buen mate. 1. Llena el mate hasta ¾ con yerba. 2. Agrega un poco de agua tibia por un lado. 3. Coloca la bombilla en ese lado. 4. Agrega agua a 75 °C y disfruta.',
     grupos: ['Yerbas Mate', 'Mates', 'Decant', 'Accesorios'],
   },
   cristiana: {
