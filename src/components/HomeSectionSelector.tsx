@@ -28,11 +28,11 @@ const SECCIONES = [
   },
   {
     id: 'personalizadas',
-    titulo: BIBLIAS_PERSONALIZADAS.nombre,
+    titulo: 'Personalizaciones',
     descripcion: BIBLIAS_PERSONALIZADAS.descripcion,
     href: BIBLIAS_PERSONALIZADAS.href,
-    imagen: '/biblias-personalizadas/biblia-lavanda.webp',
-    alt: 'Biblia lavanda personalizada con letras doradas'
+    imagen: '/oveja-personalizaciones.webp',
+    alt: 'Oveja de Casa y Cosas leyendo una Biblia con el nombre de la tienda'
   },
   {
     id: 'casa',

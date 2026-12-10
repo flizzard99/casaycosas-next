@@ -496,13 +496,6 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
 .home-selector[data-active='cristiana'] .home-section-card[data-section='cristiana'] .home-section-orbit,
 .home-selector[data-active='personalizadas'] .home-section-card[data-section='personalizadas'] .home-section-orbit,
 .home-selector[data-active='casa'] .home-section-card[data-section='casa'] .home-section-orbit { transform: scale(1.08) rotate(8deg); opacity: .8; }
-.home-section-card[data-section='personalizadas'] .home-section-sheep, .home-zoom-personalizadas img {
-  aspect-ratio: 4 / 5;
-  border: 1px solid rgb(255 255 255 / 42%);
-  border-radius: 45% 45% .9rem .9rem / 24% 24% .9rem .9rem;
-  object-fit: cover;
-}
-.home-section-card[data-section='personalizadas'] .home-section-sheep { width: min(14rem, 77%); }
 .home-section-copy {
   position: relative;
   z-index: 1;
@@ -586,7 +579,6 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
   object-fit: contain;
   animation: home-zoom-sheep .72s both cubic-bezier(.22, 1, .36, 1);
 }
-.home-zoom-personalizadas img { width: min(45vw, 17rem); object-fit: cover; }
 .home-zoom-layer span {
   margin-top: 1rem;
   font: 400 clamp(2rem, 5vw, 4.5rem)/1 Georgia, serif;
@@ -639,12 +631,10 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
   .home-selector[data-active] .home-section-card .home-section-sheep { transform: none; }
   .home-section-title { font-size: clamp(1.45rem, 7vw, 2.2rem); }
   .home-section-card[data-section='personalizadas'] .home-section-title { font-size: clamp(1.35rem, 6.1vw, 2.1rem); }
-  .home-section-card[data-section='personalizadas'] .home-section-sheep { width: min(5.8rem, 80%); max-height: 6.75rem; }
   .home-section-description { display: none; }
   .home-section-link { margin-top: .65rem; }
   .home-selector-hint { display: none; }
   .home-zoom-layer img { width: min(70vw, 19rem); }
-  .home-zoom-personalizadas img { width: min(45vw, 15rem); }
 }
 
 @media (prefers-reduced-motion: reduce) {
