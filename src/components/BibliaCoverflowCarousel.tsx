@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useId, useRef, type CSSProperties } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 const FOTOS = [
   { id: 'lavanda', alt: 'Tapa lavanda con motivos botánicos y el nombre Sofía en dorado' },
@@ -14,10 +14,34 @@ const FOTOS = [
 const TOTAL = FOTOS.length;
 const DURACION = 300;
 const ESPERA = 2700;
+const ANCHO_CENTRO = 38;
+const ANCHO_VECINA = 14;
+const ANCHO_EXTREMO = 10;
+const SEPARACION = 2.4;
 
 function distanciaRelativa(indice: number, posicion: number) {
   const distancia = ((indice - posicion) % TOTAL + TOTAL) % TOTAL;
   return distancia > TOTAL / 2 ? distancia - TOTAL : distancia;
+}
+
+function estiloTarjeta(distancia: number) {
+  const magnitud = Math.abs(distancia);
+  const haciaVecina = Math.min(magnitud, 1);
+  const haciaExtremo = Math.min(Math.max(magnitud - 1, 0), 1);
+  const salida = Math.max(0, magnitud - 2);
+  const pasoVecina = (ANCHO_CENTRO + ANCHO_VECINA) / 2 + SEPARACION;
+  const pasoExtremo = (ANCHO_VECINA + ANCHO_EXTREMO) / 2 + SEPARACION;
+  const offset = Math.sign(distancia) * (haciaVecina * pasoVecina + haciaExtremo * pasoExtremo + 8 * salida);
+  const ancho = ANCHO_CENTRO + (ANCHO_VECINA - ANCHO_CENTRO) * haciaVecina +
+    (ANCHO_EXTREMO - ANCHO_VECINA) * haciaExtremo - 14 * salida;
+
+  return {
+    left: `${50 + offset}%`,
+    width: `${ancho}%`,
+    height: `${92 - 26 * haciaVecina - 19 * haciaExtremo - 16 * salida}%`,
+    opacity: String(Math.max(0, (1 - .08 * haciaVecina - .1 * haciaExtremo) * (1 - 2 * salida))),
+    zIndex: String(Math.round(10 - magnitud * 2))
+  };
 }
 
 export default function BibliaCoverflowCarousel() {
@@ -32,8 +56,6 @@ export default function BibliaCoverflowCarousel() {
     const preferencia = window.matchMedia('(prefers-reduced-motion: reduce)');
     let posicion = 0;
     let destino = 0;
-    let ancho = marco.clientWidth;
-    let alto = marco.clientHeight;
     let anterior: number | null = null;
     let animacion = 0;
     let espera = 0;
@@ -45,22 +67,8 @@ export default function BibliaCoverflowCarousel() {
     let omitirClic = false;
 
     function dibujar() {
-      const anchoCentro = ancho * .52;
-      const anchoLateral = ancho * .122;
-      const separacion = ancho * .027;
       tarjetas.forEach((tarjeta, indice) => {
-        const distancia = distanciaRelativa(indice, posicion);
-        const magnitud = Math.abs(distancia);
-        const avance = Math.min(1, magnitud);
-        const primerPaso = anchoCentro / 2 + anchoLateral / 2 + separacion;
-        const offset = Math.sign(distancia) * (avance * primerPaso +
-          Math.max(0, magnitud - 1) * (anchoLateral + separacion));
-
-        tarjeta.style.width = `${anchoCentro + (anchoLateral - anchoCentro) * avance}px`;
-        tarjeta.style.height = `${alto * (.92 - .24 * avance)}px`;
-        tarjeta.style.transform = `translate(calc(-50% + ${offset}px), -50%)`;
-        tarjeta.style.opacity = String(Math.max(0, Math.min(1, (2.48 - magnitud) / 1.15)));
-        tarjeta.style.zIndex = String(Math.round(10 - magnitud * 2));
+        Object.assign(tarjeta.style, estiloTarjeta(distanciaRelativa(indice, posicion)));
       });
     }
 
@@ -166,12 +174,6 @@ export default function BibliaCoverflowCarousel() {
     const enfocar = () => { foco = true; programar(); };
     const desenfocar = () => { foco = false; programar(); };
 
-    const medidas = new ResizeObserver(([entrada]) => {
-      ancho = entrada.contentRect.width;
-      alto = entrada.contentRect.height;
-      dibujar();
-    });
-    medidas.observe(marco);
     const visibilidad = new IntersectionObserver(([entrada]) => {
       dentro = entrada.isIntersecting;
       programar();
@@ -193,7 +195,6 @@ export default function BibliaCoverflowCarousel() {
     return () => {
       window.clearTimeout(espera);
       window.cancelAnimationFrame(animacion);
-      medidas.disconnect();
       visibilidad.disconnect();
       document.removeEventListener('visibilitychange', programar);
       preferencia.removeEventListener('change', programar);
@@ -216,7 +217,7 @@ export default function BibliaCoverflowCarousel() {
         <ul aria-label="Diseños de referencia">
           {FOTOS.map((foto, indice) => (
             <li key={foto.id} aria-current={indice === 0 ? 'true' : undefined}
-              style={{ '--distancia': distanciaRelativa(indice, 0) } as CSSProperties}>
+              style={estiloTarjeta(distanciaRelativa(indice, 0))}>
               <Image src={`/biblias-personalizadas/recorte-${foto.id}.webp`} alt={foto.alt} width={480} height={780}
                 unoptimized preload={indice === 0} draggable={false} />
             </li>
