@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { MAX_ADMIN_PASSWORD, MIN_ADMIN_PASSWORD, passwordAdminValida, type FinalidadCodigoAdmin } from '@/lib/adminPassword';
+import { MAX_ADMIN_PASSWORD, REQUISITOS_ADMIN_PASSWORD, passwordAdminValida, type FinalidadCodigoAdmin } from '@/lib/adminPassword';
 import AdminIcon from './AdminIcon';
 
 const campo = 'min-h-11 w-full rounded-md border border-verde-noche/20 px-3 focus:outline-none focus:ring-2 focus:ring-verde';
@@ -36,7 +36,7 @@ export default function AdminLogin({ modo, onSuccess }: { modo: 'correo' | 'clav
     const finalizar = guardar && !reenviar;
     if (finalizar) {
       if (!passwordAdminValida(password)) {
-        setError(`Usa entre ${MIN_ADMIN_PASSWORD} y ${MAX_ADMIN_PASSWORD} caracteres.`);
+        setError(REQUISITOS_ADMIN_PASSWORD);
         return;
       }
       if (password !== confirmacion) {
@@ -111,7 +111,7 @@ export default function AdminLogin({ modo, onSuccess }: { modo: 'correo' | 'clav
                   <AdminIcon name={mostrarPass ? 'oculto' : 'visible'} />
                 </button>
               </div>
-              {guardar && <p id="admin-password-requisitos" className="text-xs text-verde-noche/80">Usa entre {MIN_ADMIN_PASSWORD} y {MAX_ADMIN_PASSWORD} caracteres.</p>}
+              {guardar && <p id="admin-password-requisitos" className="text-xs text-verde-noche/80">{REQUISITOS_ADMIN_PASSWORD}</p>}
             </div>
           )}
           {guardar && (

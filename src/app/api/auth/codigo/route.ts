@@ -1,6 +1,6 @@
 import { after, NextRequest, NextResponse } from 'next/server';
 import { guardarPasswordAdmin, correoPropietario, limpiarSesionesAdmin, normalizarCorreoAdmin, solicitarCodigoAdmin } from '@/lib/adminAccounts';
-import { MIN_ADMIN_PASSWORD, MAX_ADMIN_PASSWORD, passwordAdminValida } from '@/lib/adminPassword';
+import { REQUISITOS_ADMIN_PASSWORD, passwordAdminValida } from '@/lib/adminPassword';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
 import { responderInicioSesion } from '@/lib/adminSession';
 import { enviarCodigoAdmin, estadoConfiguracionCorreo } from '@/lib/email';
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Ingresa el código de ocho dígitos.' }, { status: 400 });
       }
       if (!passwordAdminValida(body.password)) {
-        return NextResponse.json({ error: `Usa entre ${MIN_ADMIN_PASSWORD} y ${MAX_ADMIN_PASSWORD} caracteres para la contraseña.` }, { status: 400 });
+        return NextResponse.json({ error: REQUISITOS_ADMIN_PASSWORD }, { status: 400 });
       }
       const token = await guardarPasswordAdmin(email, body.codigo, body.password, propietario, finalidad);
       if (!token) {
