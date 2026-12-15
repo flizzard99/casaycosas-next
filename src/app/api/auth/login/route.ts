@@ -1,10 +1,12 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { Redis } from '@upstash/redis';
 import { checkPassword, createSessionToken } from '@/lib/auth';
-import { modoAdmin } from '@/lib/adminAccounts';
+import { correoPropietario, iniciarSesionConPassword, limpiarSesionesAdmin, modoAdmin, normalizarCorreoAdmin } from '@/lib/adminAccounts';
+import { checkAdminRateLimit } from '@/lib/adminRateLimit';
+import { MAX_ADMIN_PASSWORD } from '@/lib/adminPassword';
 import { responderInicioSesion } from '@/lib/adminSession';
 
 const MAX_INTENTOS = 5;
@@ -58,7 +60,12 @@ function getClientIp(req: NextRequest): string {
 }
 
 export async function POST(req: NextRequest) {
-  if (modoAdmin() === 'correo') return NextResponse.json({ error: 'Ingresa con tu correo.' }, { status: 403 });
+  if (req.headers.get('sec-fetch-site') === 'cross-site' || !req.headers.get('content-type')?.startsWith('application/json')) {
+    return NextResponse.json({ error: 'Solicitud inválida.' }, { status: 400 });
+  }
+  if (!checkAdminRateLimit(req, 20, 60_000)) {
+    return NextResponse.json({ error: 'Demasiados intentos. Espera un momento.' }, { status: 429 });
+  }
   const ip = getClientIp(req);
 
   const permitido = await checkRateLimit(ip);
@@ -69,12 +76,40 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const body = await req.json().catch(() => null);
+
+  if (modoAdmin() === 'correo') {
+    const propietario = correoPropietario();
+    if (!propietario || !process.env.SESSION_SECRET) {
+      return NextResponse.json({ error: 'El acceso al panel aún no está disponible.' }, { status: 503 });
+    }
+    const email = normalizarCorreoAdmin(body?.email);
+    const password = body?.password;
+    const error = 'Revisa tu correo y contraseña. Si es tu primer ingreso, selecciona «Crear contraseña».';
+    if (!email || typeof password !== 'string' || !password || password.length > MAX_ADMIN_PASSWORD * 2) {
+      return NextResponse.json({ error }, { status: 401 });
+    }
+    try {
+      const token = await iniciarSesionConPassword(email, password, propietario);
+      if (!token) {
+        await registerFailedAttempt(ip);
+        return NextResponse.json({ error }, { status: 401 });
+      }
+      await clearAttempts(ip);
+      after(async () => {
+        await limpiarSesionesAdmin().catch(() => console.error('[admin] No se pudieron limpiar las sesiones vencidas.'));
+      });
+      return responderInicioSesion(token);
+    } catch {
+      return NextResponse.json({ error: 'No se pudo iniciar sesión. Intenta más tarde.' }, { status: 503 });
+    }
+  }
+
   if (!process.env.ADMIN_PASSWORD) {
     await registerFailedAttempt(ip);
     return NextResponse.json({ error: 'ADMIN_PASSWORD no configurada en el servidor' }, { status: 500 });
   }
 
-  const body = await req.json().catch(() => null);
   if (typeof body?.password !== 'string' || !checkPassword(body.password)) {
     await registerFailedAttempt(ip);
     return NextResponse.json({ error: 'Contraseña incorrecta' }, { status: 401 });

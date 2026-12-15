@@ -42,7 +42,7 @@ export default function AccesosAdmin({ propietario }: { propietario: string }) {
       setCuentas(datos);
       if (metodo === 'POST') {
         setEmail('');
-        setAviso('Correo autorizado. La persona ya puede solicitar su código en /admin.');
+        setAviso('Correo autorizado. La persona ya puede usar «Crear contraseña» en /admin.');
       } else {
         setQuitar('');
         setAviso('Acceso retirado y sesiones cerradas.');
@@ -83,7 +83,7 @@ export default function AccesosAdmin({ propietario }: { propietario: string }) {
             <li key={cuenta.email} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <div className="min-w-0">
                 <p className="break-all font-medium">{cuenta.email}</p>
-                <p className="text-xs">{cuenta.verificada ? 'Correo verificado' : 'Pendiente de verificar'}</p>
+                <p className="text-xs">{cuenta.tienePassword ? 'Cuenta activa' : cuenta.verificada ? 'Contraseña pendiente' : 'Pendiente de verificar'}</p>
               </div>
               {quitar === cuenta.email ? (
                 <div className="flex flex-wrap gap-3">

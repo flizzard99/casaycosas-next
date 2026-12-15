@@ -146,10 +146,10 @@ El script requiere `.env.local` con `DATABASE_URL`, `SUPABASE_URL` y `SUPABASE_S
 
 1. Comprueba que el proyecto tenga `DATABASE_URL`, `SESSION_SECRET`, `RESEND_API_KEY` y un remitente verificado en `RESEND_FROM`.
 2. En Vercel, añade `ADMIN_OWNER_EMAIL` al entorno de producción con el correo de la persona que administrará los accesos y vuelve a desplegar. La activación termina las sesiones de la contraseña compartida.
-3. Abre `/admin`, solicita un código e ingresa los ocho dígitos que llegan al correo propietario. Una vez verificado ese acceso, elimina `ADMIN_PASSWORD` de Vercel.
-4. Desde **Accesos**, autoriza el correo individual de cada persona. Podrán solicitar su propio código en `/admin`. Desde la misma pantalla puedes retirarles el acceso y cerrar sus sesiones.
+3. Abre `/admin`, selecciona **Crear contraseña** y usa el código de ocho dígitos que llega al correo propietario. Después de comprobar que puedes entrar con tu nueva contraseña, elimina `ADMIN_PASSWORD` de Vercel.
+4. Desde **Accesos**, autoriza el correo individual de cada persona. Cada persona crea su contraseña una vez y luego ingresa con correo y contraseña. Desde la misma pantalla puedes retirarles el acceso y cerrar sus sesiones.
 
-El código vence en diez minutos y se consume al ingresar. Las cuentas autorizadas se guardan en un esquema privado de Postgres.
+Resend envía un código de un solo uso para crear o restablecer la contraseña. Vence en diez minutos. **¿Olvidaste tu contraseña?** permite cambiarla y cierra las otras sesiones de la cuenta. Las cuentas y los hashes de contraseña se guardan en un esquema privado de Postgres.
 
 ## 8. Próximos pasos sugeridos (opcionales)
 - Agregar registro de auditoría (quién cambió qué) si lo necesitas más adelante.
