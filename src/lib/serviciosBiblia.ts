@@ -1,0 +1,30 @@
+export const CATEGORIAS_SERVICIOS_BIBLIA = ['Personalización', 'Restauración'] as const;
+
+export const SERVICIOS_BIBLIA = {
+  'personalizacion-basica': {
+    nombre: 'Personalización básica',
+    categoria: 'Personalización',
+    descripcion: 'Biblia con un diseño de portada ya preparado. Puedes agregar el nombre que quieras.',
+    imagen: '/biblias-personalizadas/recorte-lavanda.webp'
+  },
+  'personalizacion-full': {
+    nombre: 'Personalización full',
+    categoria: 'Personalización',
+    descripcion: 'Elige la imagen de portada, el nombre, dos colores de cinta, esquineros dorados o plateados y un versículo o frase para la contraportada. Incluye separadores con dije.',
+    imagen: '/biblias-personalizadas/recorte-verde.webp'
+  },
+  'restauracion-basica': {
+    nombre: 'Restauración básica',
+    categoria: 'Restauración',
+    descripcion: 'Cambiamos la portada de tu Biblia. Elige entre los modelos de portada ya creados.',
+    imagen: '/biblias-personalizadas/recorte-marfil.webp'
+  },
+  'restauracion-full': {
+    nombre: 'Restauración full',
+    categoria: 'Restauración',
+    descripcion: 'Restauramos tu Biblia e incluimos todas las opciones de Personalización full. También puedes pedir una página extra.',
+    imagen: '/biblias-personalizadas/recorte-canela.webp'
+  }
+} as const;
+
+export type ServicioBiblia = keyof typeof SERVICIOS_BIBLIA;

@@ -1,3 +1,4 @@
+import { SERVICIOS_BIBLIA, type ServicioBiblia } from './serviciosBiblia';
 import { Pool } from 'pg';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { categoriaDefinida, lineaProducto, requiereNombrePersonalizado, type Linea } from './lineas';
@@ -78,6 +79,7 @@ async function initializeSchema() {
         ADD COLUMN IF NOT EXISTS precio_oferta INTEGER,
         ADD COLUMN IF NOT EXISTS subcategoria TEXT NOT NULL DEFAULT '',
         ADD COLUMN IF NOT EXISTS linea_categoria TEXT,
+        ADD COLUMN IF NOT EXISTS servicio_biblia TEXT,
         ADD COLUMN IF NOT EXISTS secciones_adicionales JSONB NOT NULL DEFAULT '{}'::jsonb,
         ADD COLUMN IF NOT EXISTS orden_catalogo INTEGER,
         ADD COLUMN IF NOT EXISTS variantes JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -137,6 +139,18 @@ async function initializeSchema() {
         END IF;
       END $$
     `);
+    const servicios = await client.query(
+      "INSERT INTO app_migrations (key) VALUES ('catalogo-servicios-biblia-v1') ON CONFLICT DO NOTHING"
+    );
+    if (servicios.rowCount) {
+      for (const [codigo, servicio] of Object.entries(SERVICIOS_BIBLIA)) {
+        await client.query(
+          `INSERT INTO productos (name, description, category, image_url, images, linea_categoria, servicio_biblia, price, stock, visible)
+           VALUES ($1, $2, $3, $4, ARRAY[$4::text], 'cristiana', $5, 0, 0, TRUE)`,
+          [servicio.nombre, servicio.descripcion, servicio.categoria, servicio.imagen, codigo]
+        );
+      }
+    }
     await migrarProductosPorColor(client);
     await client.query('COMMIT');
   } catch (error) {
@@ -701,9 +715,10 @@ export async function crearPedido(items: ItemCompra[], clienteNombre: string, cl
     const itemsDetalle: PedidoItem[] = [];
 
     for (const item of [...items].sort((a, b) => a.id - b.id)) {
-      const res = await client.query('SELECT id, name, category, linea_categoria, secciones_adicionales, remate, price, precio_oferta, stock, variantes FROM productos WHERE id = $1 AND visible IS TRUE FOR UPDATE', [item.id]);
+      const res = await client.query('SELECT id, name, category, linea_categoria, secciones_adicionales, servicio_biblia, remate, price, precio_oferta, stock, variantes FROM productos WHERE id = $1 AND visible IS TRUE FOR UPDATE', [item.id]);
       const p = res.rows[0];
       if (!p) throw new Error(`Producto ${item.id} no encontrado`);
+      if (p.servicio_biblia) throw new Error('Este servicio se cotiza por WhatsApp. Quítalo del carrito para continuar.');
       const precio = precioActual({ price: p.price, precioOferta: p.precio_oferta });
       if (!precioComprable(precio)) throw new Error(`Producto sin precio de venta: «${p.name}». Quítalo del carrito para continuar.`);
       const personalizable = requiereNombrePersonalizado({ name: p.name, category: p.category, lineaCategoria: p.linea_categoria ?? undefined, remate: p.remate, seccionesAdicionales: p.secciones_adicionales });
@@ -921,6 +936,7 @@ function formatProducto(row: Record<string, unknown>): Producto {
     name: row.name as string,
     description: (row.description as string) || '',
     category: row.category as string,
+    servicioBiblia: (row.servicio_biblia as ServicioBiblia | null) ?? undefined,
     lineaCategoria: (row.linea_categoria as Linea | null) ?? undefined,
     seccionesAdicionales: (row.secciones_adicionales as Producto['seccionesAdicionales']) ?? {},
     subcategoria: (row.subcategoria as string) || '',
@@ -946,7 +962,7 @@ export async function getProductosPublicos(): Promise<Producto[]> {
   const pool = getPool();
   await revisarReservasDeInventario(pool);
   const result = await pool.query(
-    `SELECT id, name, description, category, linea_categoria, secciones_adicionales, subcategoria, orden_catalogo, image_url, instagram_url, price, stock, visible, remate, precio_oferta, variantes, created_at, images[1:1] AS images
+    `SELECT id, name, description, category, linea_categoria, secciones_adicionales, servicio_biblia, subcategoria, orden_catalogo, image_url, instagram_url, price, stock, visible, remate, precio_oferta, variantes, created_at, images[1:1] AS images
      FROM productos WHERE visible = TRUE AND fusionado_en IS NULL ORDER BY orden_catalogo ASC NULLS LAST, created_at DESC, id DESC`
   );
   return result.rows.map(formatProducto);
@@ -979,7 +995,7 @@ export async function getProductoById(id: number): Promise<Producto | null> {
   const pool = getPool();
   await revisarReservasDeInventario(pool);
   const result = await pool.query(
-    `SELECT id, name, description, category, linea_categoria, secciones_adicionales, subcategoria, orden_catalogo, image_url, instagram_url, price, stock, visible, remate, precio_oferta, variantes, created_at, updated_at, images[1:$2] AS images
+    `SELECT id, name, description, category, linea_categoria, secciones_adicionales, servicio_biblia, subcategoria, orden_catalogo, image_url, instagram_url, price, stock, visible, remate, precio_oferta, variantes, created_at, updated_at, images[1:$2] AS images
      FROM productos WHERE id = COALESCE((SELECT fusionado_en FROM productos WHERE id = $1), $1)`,
     [id, MAX_PRODUCT_IMAGES]
   );
@@ -1218,7 +1234,7 @@ export async function getFeaturedProducts(productIds: number[]): Promise<Product
   await ensureSchema();
   const pool = getPool();
   const result = await pool.query(
-    `SELECT id, name, description, category, linea_categoria, secciones_adicionales, subcategoria, image_url, instagram_url, price, stock, visible, remate, precio_oferta, variantes, created_at, images[1:1] AS images
+    `SELECT id, name, description, category, linea_categoria, secciones_adicionales, servicio_biblia, subcategoria, image_url, instagram_url, price, stock, visible, remate, precio_oferta, variantes, created_at, images[1:1] AS images
      FROM productos WHERE id = ANY($1) AND visible = TRUE AND fusionado_en IS NULL`,
     [ids]
   );

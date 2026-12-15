@@ -1,10 +1,11 @@
+import { CATEGORIAS_SERVICIOS_BIBLIA } from './serviciosBiblia';
 import type { Producto } from './types';
 
 export const BIBLIAS_PERSONALIZADAS = {
   nombre: 'Biblias Personalizadas',
   titulo: 'Restauración y personalización de Biblias',
   href: '/biblias-personalizadas',
-  descripcion: 'Envíanos tu Biblia para repararla y personalizar su portada con el nombre que elijas.'
+  descripcion: 'Elige una personalización o envíanos tu Biblia para restaurarla.'
 } as const;
 
 export const LINEAS = {
@@ -24,7 +25,7 @@ export const LINEAS = {
     descripcion: 'Biblias, Restauraciones y Accesorios para regalar o buscar tu intimidad con Dios',
     imagen: '/cristiana-biblia.webp',
     alt: 'Biblia con una oveja en la portada',
-    grupos: ['Biblias', BIBLIAS_PERSONALIZADAS.nombre, 'Restauraciones', 'Papelería y Accesorios'],
+    grupos: ['Biblias', BIBLIAS_PERSONALIZADAS.nombre, 'Restauraciones', 'Papelería y Accesorios', ...CATEGORIAS_SERVICIOS_BIBLIA],
   },
   remate: {
     nombre: 'Casa y Cosas',

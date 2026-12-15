@@ -1,9 +1,11 @@
+import type { ServicioBiblia } from './serviciosBiblia';
 import type { Linea } from './lineas';
 
 export type Variante = { id: string; color?: string; talla?: string; stock: number };
 export type SeccionesAdicionales = Partial<Record<Linea, { categoria: string; subcategoria: string }>>;
 
 export type Producto = {
+  servicioBiblia?: ServicioBiblia;
   id: number;
   name: string;
   description: string;

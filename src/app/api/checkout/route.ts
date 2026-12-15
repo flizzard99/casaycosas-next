@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: error.mensajePublico, code: error.codigo, nuevoIntento: error.rechazoDefinitivo }, { status: 503 });
     }
     const detalle = error instanceof Error ? error.message : '';
-    if (/^(Stock insuficiente|Producto \d+ no encontrado|Producto sin precio de venta:|El precio de los productos cambió|La sesión de pago corresponde|Total de compra inválido|Selecciona una variante|La reserva terminó|Ingresa el nombre para personalizar|Este producto no admite personalización)/.test(detalle)) {
+    if (/^(Stock insuficiente|Producto \d+ no encontrado|Producto sin precio de venta:|El precio de los productos cambió|La sesión de pago corresponde|Total de compra inválido|Selecciona una variante|La reserva terminó|Ingresa el nombre para personalizar|Este producto no admite personalización|Este servicio se cotiza)/.test(detalle)) {
       return NextResponse.json({ error: detalle, nuevoIntento: detalle.startsWith('La reserva terminó') }, { status: 409 });
     }
     registrarErrorOperacion('pedido', 'CHECKOUT_FALLO', codigoPedido);
