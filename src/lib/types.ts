@@ -1,3 +1,4 @@
+import type { HistoriaBiblia } from './historiasBiblia';
 import type { ServicioBiblia } from './serviciosBiblia';
 import type { Linea } from './lineas';
 
@@ -61,4 +62,5 @@ export type Config = {
   featured: FeaturedConfig;
   featuredByLine: Partial<Record<Linea, FeaturedConfig>>;
   diseno: Partial<Record<Linea, DisenoSeccion>>;
+  historiasBiblia?: HistoriaBiblia[];
 };

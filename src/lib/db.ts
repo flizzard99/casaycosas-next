@@ -1,3 +1,4 @@
+import type { HistoriaBiblia } from './historiasBiblia';
 import { SERVICIOS_BIBLIA, type ServicioBiblia } from './serviciosBiblia';
 import { Pool } from 'pg';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -1147,7 +1148,7 @@ export async function eliminarImagen(id: number, index: number): Promise<Product
 
 export async function getConfig(): Promise<Config> {
   await ensureSchema();
-  const { rows } = await getPool().query("SELECT key, value FROM config WHERE key IN ('category_order', 'category_order_by_line', 'subcategory_order', 'featured', 'featured_by_line', 'diseno')");
+  const { rows } = await getPool().query("SELECT key, value FROM config WHERE key IN ('category_order', 'category_order_by_line', 'subcategory_order', 'featured', 'featured_by_line', 'diseno', 'historias_biblia')");
   const config = Object.fromEntries(rows.map(({ key, value }) => [key, value]));
   const featured = config.featured;
   const diseno: Config['diseno'] = config.diseno ?? {};
@@ -1159,6 +1160,7 @@ export async function getConfig(): Promise<Config> {
     ordenCategorias: config.category_order_by_line ?? {},
     ordenSubcategorias: config.subcategory_order ?? {},
     diseno,
+    historiasBiblia: Array.isArray(config.historias_biblia) ? config.historias_biblia : undefined,
     featured: {
       productIds: Array.isArray(featured?.productIds) ? [...new Set<number>(featured.productIds)].slice(0, MAX_DESTACADOS) : [],
       title: typeof featured?.title === 'string' && featured.title.trim() ? featured.title : TITULO_DESTACADOS
@@ -1173,6 +1175,14 @@ export async function saveDisenoSeccion(linea: Linea, diseno: DisenoSeccion) {
     `INSERT INTO config (key, value) VALUES ('diseno', jsonb_build_object($1::text, $2::jsonb))
      ON CONFLICT (key) DO UPDATE SET value = config.value || EXCLUDED.value`,
     [linea, JSON.stringify(diseno)]
+  );
+}
+
+export async function saveHistoriasBiblia(historias: HistoriaBiblia[]) {
+  await ensureSchema();
+  await getPool().query(
+    "INSERT INTO config (key, value) VALUES ('historias_biblia', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+    [JSON.stringify(historias)]
   );
 }
 

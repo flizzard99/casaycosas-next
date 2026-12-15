@@ -42,10 +42,11 @@ function paginasVisibles(actual: number, total: number) {
   return [...paginas].filter((pagina) => pagina >= 1 && pagina <= total).sort((a, b) => a - b);
 }
 
-export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubcategorias }: {
+export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubcategorias, cotizaciones = false }: {
   productos: Producto[];
   linea: Linea;
   ordenGrupos: string[];
+  cotizaciones?: boolean;
   ordenSubcategorias?: Record<string, string[]>;
 }) {
   const categorias = useMemo(() => {
@@ -95,15 +96,15 @@ export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubc
         busqueda: (query.get('q') ?? '').slice(0, 120),
         categoria,
         subcategoria: subcategoriaValida ? subcategoriaSolicitada : '',
-        orden: ORDENES.find((opcion) => opcion.value === query.get('orden'))?.value ?? 'catalogo',
-        disponibles: query.get('stock') === '1',
+        orden: ORDENES.find(({ value }) => value === query.get('orden') && (!cotizaciones || !value.endsWith('-precio')))?.value ?? 'catalogo',
+        disponibles: !cotizaciones && query.get('stock') === '1',
         pagina: Number.isSafeInteger(pagina) && pagina > 0 ? pagina : 1
       });
     }
     leerFiltros();
     window.addEventListener('popstate', leerFiltros);
     return () => window.removeEventListener('popstate', leerFiltros);
-  }, [categorias, indice]);
+  }, [categorias, indice, cotizaciones]);
 
   function actualizar(cambios: Partial<Filtros>, guardarHistorial = false) {
     const siguientes = { ...filtros, pagina: 1, ...cambios };
@@ -177,7 +178,7 @@ export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubc
             Ordenar por
             <select value={filtros.orden} onChange={(event) => actualizar({ orden: event.target.value as Filtros['orden'] })}
               className="shop-control min-h-11 min-w-0 rounded-lg border px-3 text-base font-normal">
-              {ORDENES.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+              {ORDENES.filter(({ value }) => !cotizaciones || !value.endsWith('-precio')).map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
       </div>
@@ -204,12 +205,12 @@ export default function CatalogClient({ productos, linea, ordenGrupos, ordenSubc
           ))}
         </ul>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+          {!cotizaciones && <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
             <input type="checkbox" checked={filtros.disponibles}
               onChange={(event) => actualizar({ disponibles: event.target.checked })}
               className="shop-checkbox size-4" />
             Solo en stock
-          </label>
+          </label>}
           {hayFiltros && (
             <button type="button" onClick={() => { actualizar(INICIALES); campoBusqueda.current?.focus(); }}
               className="min-h-11 text-sm font-semibold underline underline-offset-4">

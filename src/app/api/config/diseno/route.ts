@@ -3,21 +3,12 @@ import { revalidatePath } from 'next/cache';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
 import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
+import { esImagenPublicaR2 } from '@/lib/imagenPublicaR2';
 import { saveDisenoSeccion } from '@/lib/db';
 import { LINEAS, type Linea } from '@/lib/lineas';
 import type { DisenoSeccion } from '@/lib/types';
 
 export const runtime = 'nodejs';
-
-function imagenPermitida(valor: string) {
-  try {
-    const imagen = new URL(valor);
-    const origenR2 = new URL(process.env.R2_PUBLIC_URL || 'https://images.casaycosas.qzz.io');
-    return imagen.protocol === 'https:' && imagen.origin === origenR2.origin && imagen.pathname.startsWith('/product-images/');
-  } catch {
-    return false;
-  }
-}
 
 export async function PUT(req: NextRequest) {
   if (!checkAdminRateLimit(req)) return NextResponse.json({ error: 'Demasiadas solicitudes' }, { status: 429 });
@@ -35,7 +26,7 @@ export async function PUT(req: NextRequest) {
     const valor = body.diseno[campo];
     if (valor == null || valor === '') continue;
     const limite = campo === 'titulo' ? 90 : campo === 'descripcion' ? 240 : 500;
-    if (typeof valor !== 'string' || valor.length > limite || ((campo === 'imagen' || campo === 'fondo') && !imagenPermitida(valor))) {
+    if (typeof valor !== 'string' || valor.length > limite || ((campo === 'imagen' || campo === 'fondo') && !esImagenPublicaR2(valor))) {
       return NextResponse.json({ error: 'Revisa la imagen o el texto de campaña.' }, { status: 400 });
     }
     diseno[campo] = valor.trim();

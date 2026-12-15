@@ -10,6 +10,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import ProductForm from './ProductForm';
 import DisenoEditor from './DisenoEditor';
+import HistoriasBibliaEditor from './HistoriasBibliaEditor';
 import PrecioProducto from './PrecioProducto';
 import CategoryOrderEditor from './CategoryOrderEditor';
 import FeaturedEditor from './FeaturedEditor';
@@ -72,6 +73,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
   const [ordenCategorias, setOrdenCategorias] = useState<NonNullable<Config['ordenCategorias']>>({});
   const [ordenSubcategorias, setOrdenSubcategorias] = useState<OrdenSubcategorias>({});
+  const [historiasBiblia, setHistoriasBiblia] = useState<Config['historiasBiblia']>();
   const [diseno, setDiseno] = useState<Config['diseno']>({});
   const [featured, setFeatured] = useState(FEATURED_DEFAULT);
   const [lineaDestacados, setLineaDestacados] = useState<Linea>('matera');
@@ -144,6 +146,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
         setOrdenSubcategorias(config.ordenSubcategorias ?? {});
         setFeatured({ featured: config.featured ?? FEATURED_DEFAULT.featured, featuredByLine: config.featuredByLine ?? {} });
         setDiseno(config.diseno ?? {});
+        setHistoriasBiblia(config.historiasBiblia);
       })
       .catch(() => setErrorCatalogo('No pudimos cargar los productos y la configuración.'))
       .finally(() => setCargando(false));
@@ -1062,9 +1065,12 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
           )}
 
           {/* Categorías */}
-          {vista === 'diseno' && !cargando && (
-            <DisenoEditor inicial={diseno} onGuardado={(linea, actualizado) =>
-              setDiseno((prev) => ({ ...prev, [linea]: actualizado }))} />
+          {vista === 'diseno' && !cargando && !errorCatalogo && (
+            <div className="space-y-5">
+              <DisenoEditor inicial={diseno} onGuardado={(linea, actualizado) =>
+                setDiseno((prev) => ({ ...prev, [linea]: actualizado }))} />
+              <HistoriasBibliaEditor inicial={historiasBiblia} onGuardado={setHistoriasBiblia} />
+            </div>
           )}
 
           {vista === 'categorias' && !cargando && !errorCatalogo && (

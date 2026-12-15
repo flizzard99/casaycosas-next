@@ -746,13 +746,13 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
   gap: clamp(1.5rem, 4vw, 4rem);
   padding-block: clamp(2rem, 5vw, 5.5rem);
 }
-.biblia-personalizada-intro { min-width: 0; }
+.biblia-personalizada-intro { min-width: 0; container-type: inline-size; }
 .biblia-personalizada-intro h1 {
   margin-block: 1rem;
-  font: 500 clamp(2.8rem, 6vw, 6.2rem)/.96 var(--shop-display);
+  font: 500 clamp(1.75rem, 12cqw, 5rem)/1.02 var(--shop-display);
   letter-spacing: -.065em;
-  text-wrap: balance;
 }
+.biblia-personalizada-intro h1 span { white-space: nowrap; }
 .biblia-personalizada-intro p {
   max-width: 36ch;
   margin-bottom: 1.3rem;
@@ -788,6 +788,86 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
   color: var(--shop-muted);
   font-size: .78rem;
   text-align: center;
+}
+
+.biblia-historias {
+  border-top: 1px solid var(--shop-line);
+  background: var(--shop-subtle);
+}
+.biblia-historia-lista {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(100%, 38rem);
+  gap: 1.5rem;
+  margin: 1rem -.5rem -.5rem;
+  padding: .8rem .5rem;
+  overflow-x: auto;
+  scroll-padding-inline: .5rem;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+}
+.biblia-historia-lista > li {
+  --historia-realce: 0;
+  display: grid;
+  scroll-snap-align: start;
+}
+.biblia-historia {
+  display: grid;
+  align-items: center;
+  gap: 1rem;
+  padding: clamp(.9rem, 2vw, 1.4rem);
+  border: 1px solid var(--shop-line);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--shop-surface), #ba9282 16%);
+  transform: translateY(calc(-5px * var(--historia-realce))) scale(calc(1 + .02 * var(--historia-realce)));
+  transition: transform 260ms cubic-bezier(.2, .65, .25, 1);
+}
+.biblia-historia-lista > li:nth-child(3n + 2) .biblia-historia {
+  background: color-mix(in srgb, var(--shop-surface), #7c8464 18%);
+}
+.biblia-historia-lista > li:nth-child(3n) .biblia-historia {
+  background: color-mix(in srgb, var(--shop-surface), #9484ab 21%);
+}
+.biblia-historia:focus-within { outline: 2px solid var(--shop-accent); }
+.biblia-historia-fotos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+.biblia-historia-foto {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  border-radius: .55rem;
+  overflow: hidden;
+  background: var(--shop-subtle);
+}
+.biblia-historia-foto img { object-fit: contain; }
+.biblia-historia-fotos figcaption { margin-top: .4rem; font-size: .75rem; font-weight: 600; }
+.biblia-historia-resumen { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.biblia-historia-dialogo {
+  width: min(42rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--shop-surface);
+  color: var(--shop-ink);
+  border: 1px solid var(--shop-line);
+  border-radius: 1rem;
+}
+.biblia-historia-dialogo[open] { animation: abrir-historia 250ms ease-out; }
+.biblia-historia-dialogo::backdrop { background: rgb(20 15 24 / .7); backdrop-filter: blur(3px); }
+.biblia-historia-dialogo .biblia-historia-foto { aspect-ratio: 1; }
+@keyframes abrir-historia {
+  from { opacity: 0; transform: translateY(12px) scale(.97); }
+}
+@media (min-width: 37rem) {
+  .biblia-historia { grid-template-columns: 1.1fr 1fr; }
+}
+@media (min-width: 68rem) {
+  .biblia-historia-lista { grid-auto-columns: calc((100% - 1.5rem) / 2); }
+  .biblia-historia-controles[data-varias='false'] { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .biblia-historia-lista { scroll-behavior: auto; }
+  .biblia-historia { transform: none; transition: none; }
+  .biblia-historia-dialogo[open] { animation: none; }
 }
 
 @media (min-width: 48rem) {

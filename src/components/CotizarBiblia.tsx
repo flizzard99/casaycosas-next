@@ -27,7 +27,7 @@ export default function CotizarBiblia({ codigo, nombre }: { codigo: ServicioBibl
     const detalles = [...datos].flatMap(([etiqueta, valor]) =>
       typeof valor === 'string' && valor.trim() ? [`${etiqueta}: ${valor.trim()}`] : []);
     const mensaje = [`Hola, quiero cotizar ${nombre}.`, ...detalles,
-      full && !datos.get('Enlace a la imagen') && 'Adjuntaré mi imagen de portada en este chat.'
+      full && 'Adjuntaré mi imagen de portada en este chat.'
     ].filter(Boolean).join('\n');
     const destino = new URL(tienda.whatsappUrl);
     destino.searchParams.set('text', mensaje);
@@ -59,11 +59,7 @@ export default function CotizarBiblia({ codigo, nombre }: { codigo: ServicioBibl
       )}
       {full && (
         <>
-          <label className="grid gap-1 text-sm font-semibold">
-            Enlace a la imagen (opcional)
-            <input name="Enlace a la imagen" type="url" maxLength={300} className={campo} />
-            <span className="shop-muted font-normal">También puedes adjuntar tu imagen directamente en el chat de WhatsApp.</span>
-          </label>
+          <p className="shop-muted text-sm">Adjunta tu imagen de portada directamente en el chat de WhatsApp al enviar la solicitud.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {['Primer color de cinta', 'Segundo color de cinta'].map(etiqueta => (
               <label key={etiqueta} className="grid gap-1 text-sm font-semibold">
