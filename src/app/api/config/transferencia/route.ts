@@ -1,6 +1,7 @@
+import { verificarSesionAdmin } from '@/lib/adminSession';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
-import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
+import { SESSION_COOKIE_NAME } from '@/lib/auth';
 import { CAMPOS_TRANSFERENCIA, normalizarRut } from '@/lib/checkout';
 import { verifyCsrf } from '@/lib/csrf';
 import { getDatosTransferencia, saveDatosTransferencia } from '@/lib/db';
@@ -9,11 +10,11 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 function sesionValida(req: NextRequest) {
-  return verifySessionToken(req.cookies.get(SESSION_COOKIE_NAME)?.value);
+  return verificarSesionAdmin(req.cookies.get(SESSION_COOKIE_NAME)?.value);
 }
 
 export async function GET(req: NextRequest) {
-  if (!sesionValida(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  if (!await sesionValida(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     return NextResponse.json({ datos: await getDatosTransferencia() }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch {
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PUT(req: NextRequest) {
-  if (!sesionValida(req) || !verifyCsrf(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  if (!await sesionValida(req) || !verifyCsrf(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (!checkAdminRateLimit(req)) return NextResponse.json({ error: 'Demasiadas solicitudes' }, { status: 429 });
   const body = await req.json().catch(() => null);
   const entradas = CAMPOS_TRANSFERENCIA.map(({ clave, maxLength }) => {

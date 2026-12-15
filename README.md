@@ -42,7 +42,8 @@ cp .env.example .env.local
   Settings → Database → Connection string).
 - `SUPABASE_URL` / `SUPABASE_SERVICE_KEY`: los mismos que ya tienes configurados hoy
   (Project Settings → API).
-- `ADMIN_PASSWORD`: la contraseña con la que entras al panel `/admin`.
+- `ADMIN_OWNER_EMAIL`: correo propietario del panel `/admin`.
+- `ADMIN_PASSWORD`: contraseña compartida durante la transición al acceso por correo.
 - `SESSION_SECRET`: un texto largo y aleatorio (puedes generarlo con
   `openssl rand -base64 32`). Sirve para firmar la sesión del admin — **no la compartas**.
 - Las variables `NEXT_PUBLIC_*`: datos de contacto de la tienda (WhatsApp, Instagram,
@@ -55,7 +56,8 @@ cp .env.example .env.local
 | `DATABASE_URL` | Cadena de conexión Postgres (Supabase) | ✅ Sí | `postgresql://usuario:password@host:5432/postgres` |
 | `SUPABASE_URL` | URL del proyecto Supabase (subir imágenes) | ✅ Sí\* | `https://tu-proyecto.supabase.co` |
 | `SUPABASE_SERVICE_KEY` | Service role key de Supabase | ✅ Sí\* | `eyJhbGciOiJIUzI1NiIs...` |
-| `ADMIN_PASSWORD` | Contraseña del panel `/admin` | ✅ Sí | `elige-una-contrasena-segura` |
+| `ADMIN_OWNER_EMAIL` | Correo que administra los accesos a `/admin` | Para acceso individual | `propietario@example.com` |
+| `ADMIN_PASSWORD` | Contraseña compartida anterior | Durante la transición | `elige-una-contrasena-segura` |
 | `SESSION_SECRET` | Clave HMAC para firmar sesión admin | ✅ Sí | `openssl rand -base64 32` |
 | `NEXT_PUBLIC_SITE_URL` | URL pública del sitio (OpenGraph/metadata) | Recomendada | `https://casaycosas-next.vercel.app` |
 | `NEXT_PUBLIC_WHATSAPP_NUMBER` | Número WhatsApp (sin + ni espacios) | Opcional† | `56992139709` |
@@ -140,10 +142,16 @@ El script requiere `.env.local` con `DATABASE_URL`, `SUPABASE_URL` y `SUPABASE_S
 > (`src/lib/db.ts`), así que el sitio no se rompe — pero las imágenes base64 no se mostrarán.
 > Ejecuta la migración para que todas las fotos queden visibles vía Supabase Storage.
 
-## 7. Próximos pasos sugeridos (opcionales)
+## 7. Cuentas del panel
 
-- Cambiar `ADMIN_PASSWORD` por un sistema multiusuario si más de una persona administra la
-  tienda.
+1. Comprueba que el proyecto tenga `DATABASE_URL`, `SESSION_SECRET`, `RESEND_API_KEY` y un remitente verificado en `RESEND_FROM`.
+2. En Vercel, añade `ADMIN_OWNER_EMAIL` al entorno de producción con el correo de la persona que administrará los accesos y vuelve a desplegar. La activación termina las sesiones de la contraseña compartida.
+3. Abre `/admin`, solicita un código e ingresa los ocho dígitos que llegan al correo propietario. Una vez verificado ese acceso, elimina `ADMIN_PASSWORD` de Vercel.
+4. Desde **Accesos**, autoriza el correo individual de cada persona. Podrán solicitar su propio código en `/admin`. Desde la misma pantalla puedes retirarles el acceso y cerrar sus sesiones.
+
+El código vence en diez minutos y se consume al ingresar. Las cuentas autorizadas se guardan en un esquema privado de Postgres.
+
+## 8. Próximos pasos sugeridos (opcionales)
 - Agregar registro de auditoría (quién cambió qué) si lo necesitas más adelante.
 - Optimizar imágenes servidas desde URLs externas (bigcommerce, etc.) migrándolas a Supabase
   Storage con el tiempo.

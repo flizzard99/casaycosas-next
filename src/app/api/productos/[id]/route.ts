@@ -1,3 +1,4 @@
+import { verificarSesionAdmin } from '@/lib/adminSession';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -5,14 +6,14 @@ import { validarInventario } from '@/lib/validarInventario';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { ConflictoInventario, LimiteFotosProducto, getProductoById, updateProducto, deleteProducto, parseIdOrBadRequest } from '@/lib/db';
-import { verifySessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
+import { SESSION_COOKIE_NAME } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
 import { revalidarCatalogo } from '@/lib/revalidarCatalogo';
 
 function isAdminRequest(req: NextRequest) {
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
-  return verifySessionToken(token);
+  return verificarSesionAdmin(token);
 }
 
 function validarProducto(body: Record<string, unknown>): string[] {
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const id = parseIdOrBadRequest((await params).id);
     if (id === null) return NextResponse.json({ error: 'ID inválido' }, { status: 400 });
     const producto = await getProductoById(id);
-    if (!producto || (!producto.visible && !isAdminRequest(req))) {
+    if (!producto || (!producto.visible && !await isAdminRequest(req))) {
       return NextResponse.json({ error: 'Producto no encontrado' }, { status: 404 });
     }
     return NextResponse.json(producto, { headers: { 'Cache-Control': 'private, no-store' } });
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!checkAdminRateLimit(req)) return NextResponse.json({ error: 'Demasiadas solicitudes' }, { status: 429 });
-  if (!isAdminRequest(req) || !verifyCsrf(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  if (!await isAdminRequest(req) || !verifyCsrf(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const body = await req.json();
     if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'Producto inválido' }, { status: 400 });
@@ -65,7 +66,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
 
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!checkAdminRateLimit(req)) return NextResponse.json({ error: 'Demasiadas solicitudes' }, { status: 429 });
-  if (!isAdminRequest(req) || !verifyCsrf(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  if (!await isAdminRequest(req) || !verifyCsrf(req)) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   try {
     const id = parseIdOrBadRequest((await params).id);
     if (id === null) return NextResponse.json({ error: 'ID inválido' }, { status: 400 });

@@ -139,3 +139,13 @@ export async function enviarEmailPrueba(destino: string): Promise<EmailResult> {
   });
   return enviar({ to: destino, ...plantilla }, 'prueba-admin');
 }
+
+export function enviarCodigoAdmin(destino: string, codigo: string) {
+  const texto = 'Ingresa este código en el panel de administración de Casa y Cosas. Vence en 10 minutos y se puede usar una sola vez.';
+  return enviar({
+    to: destino,
+    subject: 'Tu código de acceso a Casa y Cosas',
+    html: `<p>${texto}</p><p style="font-size:28px;font-weight:bold;letter-spacing:4px">${codigo}</p><p>Si no solicitaste acceso, puedes ignorar este correo.</p>`,
+    text: `${texto}\n\n${codigo}\n\nSi no solicitaste acceso, puedes ignorar este correo.`
+  }, 'codigo-admin');
+}

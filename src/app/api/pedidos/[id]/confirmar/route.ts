@@ -1,9 +1,10 @@
+import { verificarSesionAdmin } from '@/lib/adminSession';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { confirmarPedido, parseIdOrBadRequest } from '@/lib/db';
-import { verifySessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
+import { SESSION_COOKIE_NAME } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
 import { programarCorreos } from '@/lib/procesarCorreos';
@@ -12,7 +13,7 @@ import { leerBoletaPdf } from '@/lib/boletaPdf';
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   if (!checkAdminRateLimit(req)) return NextResponse.json({ error: 'Demasiadas solicitudes' }, { status: 429 });
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
-  if (!verifySessionToken(token) || !verifyCsrf(req)) {
+  if (!await verificarSesionAdmin(token) || !verifyCsrf(req)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   }
   try {

@@ -1,7 +1,8 @@
+import { verificarSesionAdmin } from '@/lib/adminSession';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
-import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
+import { SESSION_COOKIE_NAME } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
 import { saveHistoriasBiblia } from '@/lib/db';
 import { MAX_HISTORIAS_BIBLIA } from '@/lib/historiasBiblia';
@@ -13,7 +14,7 @@ export const dynamic = 'force-dynamic';
 
 export async function PUT(req: NextRequest) {
   if (!checkAdminRateLimit(req)) return NextResponse.json({ error: 'Demasiadas solicitudes.' }, { status: 429 });
-  if (!verifySessionToken(req.cookies.get(SESSION_COOKIE_NAME)?.value) || !verifyCsrf(req)) {
+  if (!await verificarSesionAdmin(req.cookies.get(SESSION_COOKIE_NAME)?.value) || !verifyCsrf(req)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   }
   const datos = await req.json().catch(() => null);

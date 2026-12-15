@@ -1,3 +1,4 @@
+import { verificarSesionAdmin } from '@/lib/adminSession';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -5,14 +6,14 @@ import { validarInventario } from '@/lib/validarInventario';
 import { NextRequest, NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { getProductosPublicos, getProductosAdmin, createProducto, LimiteFotosProducto } from '@/lib/db';
-import { verifySessionToken, SESSION_COOKIE_NAME } from '@/lib/auth';
+import { SESSION_COOKIE_NAME } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
 import { revalidarCatalogo } from '@/lib/revalidarCatalogo';
 
 function isAdminRequest(req: NextRequest) {
   const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
-  return verifySessionToken(token);
+  return verificarSesionAdmin(token);
 }
 
 function validarProducto(body: Record<string, unknown>): string[] {
@@ -26,7 +27,7 @@ function validarProducto(body: Record<string, unknown>): string[] {
 
 export async function GET(req: NextRequest) {
   try {
-    const admin = isAdminRequest(req);
+    const admin = await isAdminRequest(req);
     const productos = admin ? await getProductosAdmin() : await getProductosPublicos();
     return NextResponse.json(productos, {
       headers: { 'Cache-Control': 'no-store' }
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   if (!checkAdminRateLimit(req)) return NextResponse.json({ error: 'Demasiadas solicitudes' }, { status: 429 });
-  if (!isAdminRequest(req) || !verifyCsrf(req)) {
+  if (!await isAdminRequest(req) || !verifyCsrf(req)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   }
   try {

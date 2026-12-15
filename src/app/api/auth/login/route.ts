@@ -3,13 +3,9 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { Redis } from '@upstash/redis';
-import {
-  checkPassword,
-  createSessionToken,
-  createCsrfToken,
-  SESSION_COOKIE_NAME,
-  CSRF_COOKIE_NAME
-} from '@/lib/auth';
+import { checkPassword, createSessionToken } from '@/lib/auth';
+import { modoAdmin } from '@/lib/adminAccounts';
+import { responderInicioSesion } from '@/lib/adminSession';
 
 const MAX_INTENTOS = 5;
 const VENTANA_SEG = 15 * 60;
@@ -62,6 +58,7 @@ function getClientIp(req: NextRequest): string {
 }
 
 export async function POST(req: NextRequest) {
+  if (modoAdmin() === 'correo') return NextResponse.json({ error: 'Ingresa con tu correo.' }, { status: 403 });
   const ip = getClientIp(req);
 
   const permitido = await checkRateLimit(ip);
@@ -77,30 +74,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'ADMIN_PASSWORD no configurada en el servidor' }, { status: 500 });
   }
 
-  const { password } = await req.json();
-  if (!password || !checkPassword(password)) {
+  const body = await req.json().catch(() => null);
+  if (typeof body?.password !== 'string' || !checkPassword(body.password)) {
     await registerFailedAttempt(ip);
     return NextResponse.json({ error: 'Contraseña incorrecta' }, { status: 401 });
   }
 
   await clearAttempts(ip);
-  const token = createSessionToken();
-  const csrf = createCsrfToken();
-  const cookieOpts = {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict' as const,
-    path: '/',
-    maxAge: 60 * 60 * 12
-  };
-  const response = NextResponse.json({ ok: true });
-  response.cookies.set(SESSION_COOKIE_NAME, token, cookieOpts);
-  response.cookies.set(CSRF_COOKIE_NAME, csrf, {
-    httpOnly: false,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict' as const,
-    path: '/',
-    maxAge: 60 * 60 * 12
-  });
-  return response;
+  return responderInicioSesion(createSessionToken());
 }

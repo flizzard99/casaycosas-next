@@ -1,6 +1,7 @@
+import { verificarSesionAdmin } from '@/lib/adminSession';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
-import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
+import { SESSION_COOKIE_NAME } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
 import { subirArchivoImagen } from '@/lib/imageStorage';
 import { almacenamientoImagenesConfigurado } from '@/lib/r2';
@@ -12,7 +13,7 @@ const formatos = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
 
 export async function POST(req: NextRequest) {
   if (!checkAdminRateLimit(req)) return NextResponse.json({ error: 'Demasiadas solicitudes. Espera un momento y vuelve a probar.' }, { status: 429 });
-  if (!verifySessionToken(req.cookies.get(SESSION_COOKIE_NAME)?.value) || !verifyCsrf(req)) {
+  if (!await verificarSesionAdmin(req.cookies.get(SESSION_COOKIE_NAME)?.value) || !verifyCsrf(req)) {
     return NextResponse.json({ error: 'Inicia sesión de nuevo para subir la imagen.' }, { status: 401 });
   }
 

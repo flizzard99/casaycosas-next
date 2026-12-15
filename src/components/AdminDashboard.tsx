@@ -1,5 +1,6 @@
 'use client';
 
+import AccesosAdmin from './AccesosAdmin';
 import AdminIcon from './AdminIcon';
 import { categoriasDeLinea, LINEAS, claveSubcategoria, grupoProducto, lineaProducto, productoEnLinea, subcategoriaProducto, nombresSubcategorias, normalizarBusqueda, type Linea } from '@/lib/lineas';
 import { compararOrdenCatalogo, compararRecientes } from '@/lib/ordenCatalogo';
@@ -30,7 +31,7 @@ const FEATURED_DEFAULT: Pick<Config, 'featured' | 'featuredByLine'> = {
 };
 const PAGE_SIZE = 24;
 
-type Vista = 'productos' | 'categorias' | 'destacados' | 'pedidos' | 'diseno';
+type Vista = 'productos' | 'categorias' | 'destacados' | 'pedidos' | 'diseno' | 'accesos';
 type FiltroEstado = 'todos' | 'en-stock' | 'agotado' | 'ocultos' | 'remate' | 'pendiente_revision';
 const ESTADOS_PEDIDO = {
   sin_revisar: 'Nuevos · sin revisar',
@@ -44,7 +45,7 @@ const ESTADOS_PEDIDO = {
   todos: 'Todos'
 } as const;
 type FiltroPedido = keyof typeof ESTADOS_PEDIDO;
-const VISTAS: Vista[] = ['productos', 'pedidos', 'categorias', 'destacados', 'diseno'];
+const VISTAS: Vista[] = ['productos', 'pedidos', 'categorias', 'destacados', 'diseno', 'accesos'];
 
 type ResumenNotificaciones = {
   pendientes: number;
@@ -68,7 +69,7 @@ type Orden = 'catalogo' | 'recientes' | 'nombre' | 'precio-asc' | 'precio-desc' 
 const FILTRO_CATEGORIA_INICIAL = { linea: '' as Linea | '', grupo: '', subcategoria: '' };
 const claseFiltro = 'min-h-10 w-full rounded-lg px-2 text-left text-sm hover:bg-crema/50 aria-pressed:bg-verde-noche aria-pressed:text-white';
 
-export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
+export default function AdminDashboard({ onLogout, sesion }: { onLogout: () => void; sesion: { email: string | null; propietario: boolean } }) {
   const [productos, setProductos] = useState<Producto[]>([]);
   const [categoryOrder, setCategoryOrder] = useState<string[]>([]);
   const [ordenCategorias, setOrdenCategorias] = useState<NonNullable<Config['ordenCategorias']>>({});
@@ -126,14 +127,14 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   useEffect(() => {
     function sincronizarVista() {
       const [valor, parametros] = window.location.hash.slice(1).split('?', 2);
-      setVista(VISTAS.find((seccion) => seccion === valor) ?? 'productos');
+      setVista(VISTAS.find((seccion) => seccion === valor && (seccion !== 'accesos' || sesion.propietario)) ?? 'productos');
       const codigo = valor === 'pedidos' ? new URLSearchParams(parametros).get('codigo') : null;
       setCodigoPedido(codigo);
     }
     sincronizarVista();
     window.addEventListener('hashchange', sincronizarVista);
     return () => window.removeEventListener('hashchange', sincronizarVista);
-  }, []);
+  }, [sesion.propietario]);
 
   function cargarTodo() {
     Promise.all([fetch('/api/productos'), fetch('/api/config')])
@@ -482,6 +483,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     { id: 'destacados', label: 'Más vendidos', mobileLabel: 'Destacados' },
     { id: 'diseno', label: 'Diseño' },
   ];
+  if (sesion.propietario) navItems.push({ id: 'accesos', label: 'Accesos' });
 
   return (
     <div className="min-h-screen bg-[#f7f7f2] flex">
@@ -604,7 +606,7 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
             </button>
           )}
           </div>
-          <nav aria-label="Administración móvil" className="mt-3 grid grid-cols-5 gap-1 lg:hidden">
+          <nav aria-label="Administración móvil" className={`mt-3 grid gap-1 lg:hidden ${sesion.propietario ? 'grid-cols-6' : 'grid-cols-5'}`}>
             {navItems.map((item) => (
               <a href={`#${item.id}`} key={item.id} aria-current={vista === item.id ? 'page' : undefined}
                 className={`grid min-h-10 min-w-0 place-items-center gap-1 rounded-lg px-0.5 py-2 text-center text-[10px] font-semibold sm:text-sm ${vista === item.id ? 'bg-verde-noche text-white' : 'hover:bg-crema/50'}`}>
@@ -625,11 +627,12 @@ export default function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               </button>
             </div>
           )}
-          {errorCatalogo && vista !== 'pedidos' && (
+          {errorCatalogo && vista !== 'pedidos' && vista !== 'accesos' && (
             <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
               <p>{errorCatalogo}</p><button onClick={recargarCatalogo} className="font-semibold underline">Reintentar</button>
             </div>
           )}
+          {vista === 'accesos' && sesion.propietario && sesion.email && <AccesosAdmin propietario={sesion.email} />}
           {/* Productos */}
           {vista === 'productos' && (
             <>

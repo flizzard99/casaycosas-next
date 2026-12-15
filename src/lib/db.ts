@@ -19,7 +19,7 @@ export function parseIdOrBadRequest(id: string): number | null {
 // Reutilizamos el pool entre recargas en desarrollo (patrón recomendado para Next.js)
 const globalForPg = globalThis as unknown as { pgPool?: Pool };
 
-function getPool(): Pool {
+export function getPool(): Pool {
   if (!process.env.DATABASE_URL) {
     throw new Error(
       'DATABASE_URL no está configurada. Define la variable de entorno con tu conexión de Supabase/Postgres.'
