@@ -29,7 +29,7 @@ export const SERVICIOS_BIBLIA = {
 
 export type ServicioBiblia = keyof typeof SERVICIOS_BIBLIA;
 
-export const PORTADAS_RESTAURACION = [
+export const PORTADAS_BIBLIA = [
   { id: 'lavanda', nombre: 'Lavanda botánica' },
   { id: 'verde', nombre: 'Verde clásico' },
   { id: 'marfil', nombre: 'Marfil floral' },
@@ -37,4 +37,8 @@ export const PORTADAS_RESTAURACION = [
   { id: 'azul', nombre: 'Azul noche' }
 ].map(portada => ({ ...portada, imagen: `/biblias-personalizadas/recorte-${portada.id}.webp` }));
 
-export type PortadaRestauracion = (typeof PORTADAS_RESTAURACION)[number];
+export type PortadaBiblia = (typeof PORTADAS_BIBLIA)[number];
+
+export function ofrecePortadasPredeterminadas(servicio: ServicioBiblia | undefined) {
+  return servicio === 'personalizacion-basica' || servicio === 'restauracion-basica';
+}

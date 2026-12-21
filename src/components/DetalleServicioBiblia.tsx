@@ -1,13 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import type { PortadaRestauracion, ServicioBiblia } from '@/lib/serviciosBiblia';
+import { ofrecePortadasPredeterminadas, type PortadaBiblia, type ServicioBiblia } from '@/lib/serviciosBiblia';
 import type { Producto } from '@/lib/types';
 import CotizarBiblia from './CotizarBiblia';
 import ProductCarousel from './ProductCarousel';
 
 export default function DetalleServicioBiblia({ producto, servicio }: { producto: Producto; servicio: ServicioBiblia }) {
-  const [portada, setPortada] = useState<PortadaRestauracion | null>(null);
+  const [portada, setPortada] = useState<PortadaBiblia | null>(null);
   const muestra = portada ? {
     src: portada.imagen,
     titulo: portada.nombre,
@@ -18,7 +18,7 @@ export default function DetalleServicioBiblia({ producto, servicio }: { producto
     <div className="grid items-start gap-8 md:grid-cols-2">
       <div id="foto-portada" className="min-w-0 scroll-mt-28">
         <ProductCarousel productoId={producto.id} images={producto.images} alt={producto.name} muestra={muestra} />
-        {servicio === 'restauracion-basica' && (
+        {ofrecePortadasPredeterminadas(servicio) && (
           <p aria-live="polite" className={portada ? "shop-muted mt-2 text-sm" : "sr-only"}>{portada?.nombre}</p>
         )}
       </div>

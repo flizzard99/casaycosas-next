@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import type { FormEvent } from 'react';
 import { tienda } from '@/lib/config';
-import { PORTADAS_RESTAURACION, type PortadaRestauracion, type ServicioBiblia } from '@/lib/serviciosBiblia';
+import { ofrecePortadasPredeterminadas, PORTADAS_BIBLIA, type PortadaBiblia, type ServicioBiblia } from '@/lib/serviciosBiblia';
 import { MAX_NOMBRE_PERSONALIZADO } from '@/lib/checkout';
 
 const campo = 'shop-control min-h-11 w-full rounded-lg border px-3 text-base';
@@ -11,12 +11,12 @@ const campo = 'shop-control min-h-11 w-full rounded-lg border px-3 text-base';
 export default function CotizarBiblia({ codigo, nombre, portada, onPortada }: {
   codigo: ServicioBiblia;
   nombre: string;
-  portada: PortadaRestauracion | null;
-  onPortada: (portada: PortadaRestauracion) => void;
+  portada: PortadaBiblia | null;
+  onPortada: (portada: PortadaBiblia) => void;
 }) {
   const restauracion = codigo.startsWith('restauracion');
   const full = codigo.endsWith('-full');
-  const elegirPortada = codigo === 'restauracion-basica';
+  const elegirPortada = ofrecePortadasPredeterminadas(codigo);
 
   function cotizar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -34,12 +34,12 @@ export default function CotizarBiblia({ codigo, nombre, portada, onPortada }: {
   return (
     <form onSubmit={cotizar} className="mt-5 grid gap-4">
       {restauracion && <p className="shop-muted text-sm">Coordina con la tienda cómo entregar y recibir de vuelta tu Biblia.</p>}
-      {elegirPortada ? (
+      {elegirPortada && (
         <fieldset>
           <legend className="mb-2 font-semibold">Modelo de portada</legend>
           <p className="shop-muted mb-3 text-sm">Selecciona un diseño para verlo en la foto principal. Confirma su disponibilidad con la tienda.</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {PORTADAS_RESTAURACION.map(opcion => (
+            {PORTADAS_BIBLIA.map(opcion => (
               <label key={opcion.id} className="shop-panel grid cursor-pointer justify-items-center gap-1.5 rounded-lg border p-2 text-center text-sm has-[:checked]:border-[var(--shop-accent)]">
                 <Image src={opcion.imagen} alt="" width={54} height={88} className="object-contain" />
                 {opcion.nombre}
@@ -53,7 +53,8 @@ export default function CotizarBiblia({ codigo, nombre, portada, onPortada }: {
             </a>
           )}
         </fieldset>
-      ) : (
+      )}
+      {codigo !== 'restauracion-basica' && (
         <label className="grid gap-1 text-sm font-semibold">
           Nombre para la portada
           <input name="Nombre para la portada" autoComplete="off" maxLength={MAX_NOMBRE_PERSONALIZADO} required pattern=".*[^ ].*" className={campo} />
