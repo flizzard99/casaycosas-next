@@ -214,7 +214,7 @@ export default function BibliaCoverflowCarousel() {
           {PORTADAS_BIBLIA.map((portada, indice) => (
             <li key={portada.id} aria-current={indice === INICIO ? 'true' : undefined}
               style={estiloTarjeta(distanciaRelativa(indice, INICIO))}>
-              <Image src={`/biblias-personalizadas/galeria-${portada.id}.webp`} alt={`Portada ${portada.nombre}`} width={420} height={600}
+              <Image src={portada.imagen} alt={`Portada ${portada.nombre}`} width={420} height={600}
                 unoptimized preload={indice === INICIO} draggable={false} />
             </li>
           ))}

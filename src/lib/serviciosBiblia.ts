@@ -5,7 +5,7 @@ export const SERVICIOS_BIBLIA = {
     nombre: 'Personalización básica',
     categoria: 'Personalización',
     descripcion: 'Biblia con un diseño de portada ya preparado. Puedes agregar el nombre que quieras.',
-    imagen: '/biblias-personalizadas/portada-spring-garden.webp'
+    imagen: '/biblias-personalizadas/galeria-spring-garden.webp'
   },
   'personalizacion-full': {
     nombre: 'Personalización full',
@@ -17,7 +17,7 @@ export const SERVICIOS_BIBLIA = {
     nombre: 'Restauración básica',
     categoria: 'Restauración',
     descripcion: 'Cambiamos la portada de tu Biblia. Elige entre los modelos de portada ya creados.',
-    imagen: '/biblias-personalizadas/portada-cuero-cafe.webp'
+    imagen: '/biblias-personalizadas/galeria-cuero-cafe.webp'
   },
   'restauracion-full': {
     nombre: 'Restauración full',
@@ -41,10 +41,14 @@ export const PORTADAS_BIBLIA = [
   { id: 'leon-vidrio', nombre: 'León Vidrio' },
   { id: 'spring-garden', nombre: 'Spring Garden' },
   { id: 'the-gardener', nombre: 'The Gardener' }
-].map(portada => ({ ...portada, imagen: `/biblias-personalizadas/portada-${portada.id}.webp` }));
+].map(portada => ({ ...portada, imagen: `/biblias-personalizadas/galeria-${portada.id}.webp` }));
 
 export type PortadaBiblia = (typeof PORTADAS_BIBLIA)[number];
 
 export function ofrecePortadasPredeterminadas(servicio: ServicioBiblia | undefined) {
   return servicio === 'personalizacion-basica' || servicio === 'restauracion-basica';
+}
+
+export function esImagenPortadaBiblia(url: string) {
+  return PORTADAS_BIBLIA.some(portada => portada.imagen === url);
 }

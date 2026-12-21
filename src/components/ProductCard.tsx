@@ -3,6 +3,7 @@
 import { grupoProducto, lineaProducto, requiereNombrePersonalizado, subcategoriaProducto, type Linea } from '@/lib/lineas';
 import { tipoVariantes } from '@/lib/variantes';
 import Image from 'next/image';
+import { esImagenPortadaBiblia } from '@/lib/serviciosBiblia';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useCart } from '@/context/CartContext';
@@ -41,7 +42,7 @@ export default function ProductCard({ producto, linea = lineaProducto(producto) 
               alt=""
               fill
               className="group-hover:opacity-90"
-              style={estilosEncuadre(encuadre)}
+              style={!encuadre && esImagenPortadaBiblia(imagenLimpia) ? { objectFit: 'contain' } : estilosEncuadre(encuadre)}
               sizes="(min-width: 1280px) 288px, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
             />
           ) : (

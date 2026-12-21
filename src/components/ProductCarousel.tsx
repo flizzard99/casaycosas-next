@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { esImagenPortadaBiblia } from '@/lib/serviciosBiblia';
 import { estilosEncuadre, parsearEncuadre } from '@/lib/encuadre';
 import { useState, useRef, useCallback } from 'react';
 import ProductImagePlaceholder from './ProductImagePlaceholder';
@@ -104,7 +105,7 @@ export default function ProductCarousel({ productoId, images, alt, muestra }: {
           src={url}
           alt=""
           fill
-          style={muestra ? { objectFit: 'contain' } : estilosEncuadre(encuadre)}
+          style={muestra || (!encuadre && esImagenPortadaBiblia(url)) ? { objectFit: 'contain' } : estilosEncuadre(encuadre)}
           sizes="(min-width: 1024px) 500px, (min-width: 768px) 50vw, 100vw"
           loading="eager"
           fetchPriority={indice === 0 ? 'high' : undefined}
