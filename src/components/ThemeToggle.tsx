@@ -48,8 +48,8 @@ export default function ThemeToggle() {
     <button type="button" className="venom-theme" onClick={cambiarTema}
       role="switch" aria-label="Modo oscuro (Venom)" aria-checked={oscuro}>
       <span className="venom-theme-face" aria-hidden="true">
-        <span className="venom-theme-dark">Modo claro</span>
-        <span className="venom-theme-light">Modo oscuro</span>
+        <span className="venom-theme-dark">☀️</span>
+        <span className="venom-theme-light">🌚</span>
       </span>
     </button>
   );
