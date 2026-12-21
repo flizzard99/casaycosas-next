@@ -4,6 +4,7 @@ import { CartProvider } from '@/context/CartContext';
 import { tienda } from '@/lib/config';
 import './globals.css';
 import './tienda.css';
+import '../../public/tema-venom.css';
 
 const anton = localFont({
   src: './fonts/anton-latin-400-normal.woff2',

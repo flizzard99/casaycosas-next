@@ -11,7 +11,7 @@ export function proxy(request: NextRequest) {
   }
 
   const path = request.nextUrl.pathname;
-  if (['/oveja-logo.png', '/oveja-pastando.webp', '/oveja-lectora.webp', '/oveja-matera.webp', '/api/pagos/mercadopago'].includes(path)) {
+  if (['/tema-venom.css', '/oveja-logo.png', '/oveja-pastando.webp', '/oveja-lectora.webp', '/oveja-matera.webp', '/api/pagos/mercadopago'].includes(path)) {
     return NextResponse.next();
   }
 

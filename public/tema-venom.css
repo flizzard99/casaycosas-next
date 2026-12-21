@@ -1,0 +1,63 @@
+.venom-theme {
+  --venom-glow: #c6a9ff;
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  min-height: 44px;
+  padding: 0;
+  place-items: center;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+.venom-theme:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.venom-theme-face {
+  z-index: 1;
+  display: grid;
+  min-height: 32px;
+  min-width: 86px;
+  padding-inline: .65rem;
+  place-items: center;
+  border: 1px solid #676074;
+  border-radius: inherit;
+  background: linear-gradient(160deg, #50465c, #17131e 49%, #08080a 77%);
+  color: #fff;
+  box-shadow: inset 0 1px 2px #ffffff50, 0 2px 5px #0005;
+  font: 700 .72rem/1 system-ui, sans-serif;
+  white-space: nowrap;
+  transition: box-shadow .22s ease, transform .18s ease;
+}
+.venom-theme::before,
+.venom-theme::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 11px;
+  border-radius: 65% 42% 68% 42%;
+  background: linear-gradient(#413749, #0e0b12);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform .28s cubic-bezier(.2,.8,.3,1.35), opacity .2s ease;
+}
+.venom-theme::before { left: 7px; transform: translateY(-8px) scale(.5); }
+.venom-theme::after { right: 7px; transform: translateY(-1px) scale(.5); }
+.venom-theme:is(:hover, :focus-visible, :active) .venom-theme-face {
+  box-shadow: inset 0 1px 2px #ffffff70, 0 0 12px color-mix(in srgb, var(--venom-glow), transparent 35%);
+}
+.venom-theme:is(:hover, :focus-visible, :active)::before { opacity: 1; transform: translate(-12px, -12px) rotate(28deg); }
+.venom-theme:is(:hover, :focus-visible, :active)::after { opacity: 1; transform: translate(12px, 2px) rotate(-24deg); }
+.venom-theme:active .venom-theme-face { transform: scale(.94); }
+.venom-theme-light,
+.venom-theme[aria-checked='true'] .venom-theme-dark { display: none; }
+.venom-theme[aria-checked='true'] .venom-theme-light { display: inline; }
+.venom-theme[aria-checked='true'] .venom-theme-face {
+  border-color: var(--venom-glow);
+  box-shadow: inset 0 1px 2px #ffffff50, 0 0 10px #c6a9ff55;
+}
+@media (prefers-reduced-motion: reduce) {
+  .venom-theme::before, .venom-theme::after { display: none; }
+  .venom-theme .venom-theme-face { transition: none; transform: none; }
+}
