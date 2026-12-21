@@ -5,7 +5,7 @@ import origenesImagenes from './origenesImagenes.json';
 
 const LIMITE_BYTES = 12 * 1024 * 1024;
 const SELLO = join(process.cwd(), 'public', 'oveja-logo.png');
-const RASTER = /^\/[\w.-]+\.(?:png|jpe?g|webp|avif)$/i;
+const RASTER = /^\/(?:biblias-personalizadas\/)?[\w.-]+\.(?:png|jpe?g|webp|avif)$/i;
 
 async function cargarOriginal(src: string) {
   if (src.startsWith('/')) {

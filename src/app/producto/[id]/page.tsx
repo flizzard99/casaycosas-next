@@ -7,8 +7,7 @@ import Link from 'next/link';
 import ProductDetailClient from '@/components/ProductDetailClient';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
-import CotizarBiblia from '@/components/CotizarBiblia';
-import ProductCarousel from '@/components/ProductCarousel';
+import DetalleServicioBiblia from '@/components/DetalleServicioBiblia';
 import CartDrawer from '@/components/CartDrawer';
 import { getProductoById, getProductosPublicos } from '@/lib/db';
 
@@ -84,15 +83,7 @@ export default async function ProductoPage({ params }: { params: Promise<{ id: s
             <Link href={BIBLIAS_PERSONALIZADAS.href} className="shop-accent mb-6 inline-block text-sm font-semibold hover:underline">
               ← Volver a Personalizaciones
             </Link>
-            <div className="grid items-start gap-8 md:grid-cols-2">
-              <ProductCarousel productoId={producto.id} images={producto.images} alt={producto.name} />
-              <div className="min-w-0">
-                <p className="shop-accent text-sm font-semibold">{producto.category}</p>
-                <h1 className="shop-display my-3 text-3xl sm:text-4xl">{producto.name}</h1>
-                <p className="shop-muted leading-relaxed">{producto.description}</p>
-                <CotizarBiblia codigo={producto.servicioBiblia} nombre={producto.name} />
-              </div>
-            </div>
+            <DetalleServicioBiblia key={producto.id} producto={producto} servicio={producto.servicioBiblia} />
           </div>
         ) : <ProductDetailClient linea={linea} producto={producto} relacionados={relacionados} />}
       </main>

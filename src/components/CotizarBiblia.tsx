@@ -3,20 +3,17 @@
 import Image from 'next/image';
 import type { FormEvent } from 'react';
 import { tienda } from '@/lib/config';
-import type { ServicioBiblia } from '@/lib/serviciosBiblia';
+import { PORTADAS_RESTAURACION, type PortadaRestauracion, type ServicioBiblia } from '@/lib/serviciosBiblia';
 import { MAX_NOMBRE_PERSONALIZADO } from '@/lib/checkout';
-
-const portadas = [
-  ['lavanda', 'Lavanda botánica'],
-  ['verde', 'Verde clásico'],
-  ['marfil', 'Marfil floral'],
-  ['canela', 'Canela grabada'],
-  ['azul', 'Azul noche']
-] as const;
 
 const campo = 'shop-control min-h-11 w-full rounded-lg border px-3 text-base';
 
-export default function CotizarBiblia({ codigo, nombre }: { codigo: ServicioBiblia; nombre: string }) {
+export default function CotizarBiblia({ codigo, nombre, portada, onPortada }: {
+  codigo: ServicioBiblia;
+  nombre: string;
+  portada: PortadaRestauracion | null;
+  onPortada: (portada: PortadaRestauracion) => void;
+}) {
   const restauracion = codigo.startsWith('restauracion');
   const full = codigo.endsWith('-full');
   const elegirPortada = codigo === 'restauracion-basica';
@@ -40,16 +37,21 @@ export default function CotizarBiblia({ codigo, nombre }: { codigo: ServicioBibl
       {elegirPortada ? (
         <fieldset>
           <legend className="mb-2 font-semibold">Modelo de portada</legend>
-          <p className="shop-muted mb-3 text-sm">Elige una referencia y confirma su disponibilidad con la tienda.</p>
+          <p className="shop-muted mb-3 text-sm">Selecciona un diseño para verlo en la foto principal. Confirma su disponibilidad con la tienda.</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {portadas.map(([id, modelo]) => (
-              <label key={id} className="shop-panel grid cursor-pointer justify-items-center gap-1.5 rounded-lg border p-2 text-center text-sm has-[:checked]:border-[var(--shop-accent)]">
-                <Image src={`/biblias-personalizadas/recorte-${id}.webp`} alt="" width={54} height={88} className="object-contain" />
-                {modelo}
-                <input type="radio" name="Modelo de portada" value={modelo} required className="shop-checkbox size-4" />
+            {PORTADAS_RESTAURACION.map(opcion => (
+              <label key={opcion.id} className="shop-panel grid cursor-pointer justify-items-center gap-1.5 rounded-lg border p-2 text-center text-sm has-[:checked]:border-[var(--shop-accent)]">
+                <Image src={opcion.imagen} alt="" width={54} height={88} className="object-contain" />
+                {opcion.nombre}
+                <input type="radio" name="Modelo de portada" value={opcion.nombre} checked={portada?.id === opcion.id} onChange={() => onPortada(opcion)} required className="shop-checkbox size-4" />
               </label>
             ))}
           </div>
+          {portada && (
+            <a href="#foto-portada" className="shop-accent mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4 md:hidden">
+              Ver portada seleccionada
+            </a>
+          )}
         </fieldset>
       ) : (
         <label className="grid gap-1 text-sm font-semibold">

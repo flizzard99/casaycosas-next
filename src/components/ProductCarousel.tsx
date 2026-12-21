@@ -25,10 +25,15 @@ function FotoAmpliada({ src, alt }: { src: string; alt: string }) {
   );
 }
 
-export default function ProductCarousel({ productoId, images, alt }: { productoId: number; images: string[]; alt: string }) {
+export default function ProductCarousel({ productoId, images, alt, muestra }: {
+  productoId: number;
+  images: string[];
+  alt: string;
+  muestra?: { src: string; titulo: string; ampliada: string };
+}) {
   const [indice, setIndice] = useState(0);
   const [ampliada, setAmpliada] = useState(false);
-  const total = images.length;
+  const total = muestra ? 1 : images.length;
   const touchStartX = useRef(0);
   const deslizo = useRef(false);
   const visor = useRef<HTMLDialogElement>(null);
@@ -75,9 +80,10 @@ export default function ProductCarousel({ productoId, images, alt }: { productoI
     );
   }
 
-  const { url, encuadre } = parsearEncuadre(images[indice]);
+  const { url, encuadre } = parsearEncuadre(muestra?.src ?? images[indice]);
 
-  const tituloFoto = `${alt} — foto ${indice + 1}`;
+  const tituloFoto = muestra?.titulo ?? `${alt} — foto ${indice + 1}`;
+  const srcAmpliada = muestra?.ampliada ?? `/api/productos/${productoId}/foto-sellada/${indice}`;
 
   return (
     <>
@@ -98,7 +104,7 @@ export default function ProductCarousel({ productoId, images, alt }: { productoI
           src={url}
           alt=""
           fill
-          style={estilosEncuadre(encuadre)}
+          style={muestra ? { objectFit: 'contain' } : estilosEncuadre(encuadre)}
           sizes="(min-width: 1024px) 500px, (min-width: 768px) 50vw, 100vw"
           loading="eager"
           fetchPriority={indice === 0 ? 'high' : undefined}
@@ -133,13 +139,13 @@ export default function ProductCarousel({ productoId, images, alt }: { productoI
       className="product-lightbox shop-panel fixed inset-0 m-auto h-[min(90dvh,56rem)] max-h-none w-[min(94vw,74rem)] max-w-none overflow-hidden rounded-xl border p-0">
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between gap-3 border-b shop-divider px-4 py-2">
-          <p className="min-w-0 truncate text-sm font-semibold">{alt}</p>
+          <p className="min-w-0 truncate text-sm font-semibold">{muestra?.titulo ?? alt}</p>
           <button type="button" autoFocus onClick={() => visor.current?.close()} aria-label="Cerrar imagen ampliada"
             className="shop-control grid size-10 shrink-0 place-items-center rounded-full border text-2xl">×</button>
         </div>
         <div className="relative min-h-0 flex-1 overflow-hidden shop-image-surface"
           onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
-          {ampliada && <FotoAmpliada key={indice} src={`/api/productos/${productoId}/foto-sellada/${indice}`} alt={tituloFoto} />}
+          {ampliada && <FotoAmpliada key={srcAmpliada} src={srcAmpliada} alt={tituloFoto} />}
         </div>
         {total > 1 && (
           <div className="flex items-center justify-center gap-4 border-t shop-divider px-4 py-2">

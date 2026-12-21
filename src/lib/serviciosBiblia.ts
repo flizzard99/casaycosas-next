@@ -28,3 +28,13 @@ export const SERVICIOS_BIBLIA = {
 } as const;
 
 export type ServicioBiblia = keyof typeof SERVICIOS_BIBLIA;
+
+export const PORTADAS_RESTAURACION = [
+  { id: 'lavanda', nombre: 'Lavanda botánica' },
+  { id: 'verde', nombre: 'Verde clásico' },
+  { id: 'marfil', nombre: 'Marfil floral' },
+  { id: 'canela', nombre: 'Canela grabada' },
+  { id: 'azul', nombre: 'Azul noche' }
+].map(portada => ({ ...portada, imagen: `/biblias-personalizadas/recorte-${portada.id}.webp` }));
+
+export type PortadaRestauracion = (typeof PORTADAS_RESTAURACION)[number];
