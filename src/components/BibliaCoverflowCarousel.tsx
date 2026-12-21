@@ -1,17 +1,11 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type CSSProperties } from 'react';
+import { PORTADAS_BIBLIA } from '@/lib/serviciosBiblia';
 
-const FOTOS = [
-  { id: 'lavanda', alt: 'Tapa lavanda con motivos botánicos y el nombre Sofía en dorado' },
-  { id: 'verde', alt: 'Tapa verde con bordes dorados y el nombre Elena' },
-  { id: 'marfil', alt: 'Tapa marfil con flores en relieve y el nombre Isabel' },
-  { id: 'canela', alt: 'Tapa color canela con detalles grabados y el nombre Lucía' },
-  { id: 'azul', alt: 'Tapa azul marino con estrellas doradas y el nombre Martina' }
-];
-
-const TOTAL = FOTOS.length;
+const TOTAL = PORTADAS_BIBLIA.length;
+const INICIO = Math.max(0, PORTADAS_BIBLIA.findIndex(portada => portada.id === 'eden'));
 const DURACION = 300;
 const ESPERA = 2700;
 const ANCHO_CENTRO = 38;
@@ -24,7 +18,7 @@ function distanciaRelativa(indice: number, posicion: number) {
   return distancia > TOTAL / 2 ? distancia - TOTAL : distancia;
 }
 
-function estiloTarjeta(distancia: number) {
+function estiloTarjeta(distancia: number): CSSProperties {
   const magnitud = Math.abs(distancia);
   const haciaVecina = Math.min(magnitud, 1);
   const haciaExtremo = Math.min(Math.max(magnitud - 1, 0), 1);
@@ -37,8 +31,10 @@ function estiloTarjeta(distancia: number) {
 
   return {
     left: `${50 + offset}%`,
-    width: `${ancho}%`,
-    height: `${92 - 26 * haciaVecina - 19 * haciaExtremo - 16 * salida}%`,
+    width: `${Math.max(4, ancho)}%`,
+    height: `${Math.max(20, 92 - 26 * haciaVecina - 19 * haciaExtremo - 16 * salida)}%`,
+    display: magnitud > 3 ? 'none' : '',
+    pointerEvents: magnitud >= 2.5 ? 'none' : 'auto',
     opacity: String(Math.max(0, (1 - .08 * haciaVecina - .1 * haciaExtremo) * (1 - 2 * salida))),
     zIndex: String(Math.round(10 - magnitud * 2))
   };
@@ -54,8 +50,8 @@ export default function BibliaCoverflowCarousel() {
     const marco = elemento;
     const tarjetas = Array.from(marco.querySelectorAll<HTMLLIElement>('li'));
     const preferencia = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let posicion = 0;
-    let destino = 0;
+    let posicion = INICIO;
+    let destino = INICIO;
     let anterior: number | null = null;
     let animacion = 0;
     let espera = 0;
@@ -212,20 +208,20 @@ export default function BibliaCoverflowCarousel() {
 
   return (
     <figure className="biblia-carrusel">
-      <div className="biblia-carrusel-escenario" ref={escenario} tabIndex={0} role="group" data-activa="0"
-        aria-label="Galería de restauraciones" aria-describedby={instrucciones}>
+      <div className="biblia-carrusel-escenario" ref={escenario} tabIndex={0} role="group" data-activa={INICIO}
+        aria-label="Galería de portadas" aria-describedby={instrucciones}>
         <ul aria-label="Diseños de referencia">
-          {FOTOS.map((foto, indice) => (
-            <li key={foto.id} aria-current={indice === 0 ? 'true' : undefined}
-              style={estiloTarjeta(distanciaRelativa(indice, 0))}>
-              <Image src={`/biblias-personalizadas/recorte-${foto.id}.webp`} alt={foto.alt} width={480} height={780}
-                unoptimized preload={indice === 0} draggable={false} />
+          {PORTADAS_BIBLIA.map((portada, indice) => (
+            <li key={portada.id} aria-current={indice === INICIO ? 'true' : undefined}
+              style={estiloTarjeta(distanciaRelativa(indice, INICIO))}>
+              <Image src={`/biblias-personalizadas/galeria-${portada.id}.webp`} alt={`Portada ${portada.nombre}`} width={420} height={600}
+                unoptimized preload={indice === INICIO} draggable={false} />
             </li>
           ))}
         </ul>
       </div>
       <figcaption className="biblia-carrusel-caption">
-        Imágenes de referencia · Desliza para explorar
+        Portadas del muestrario · Desliza para explorar
         <span id={instrucciones} className="sr-only">Usa las flechas para recorrer la galería. Pulsa espacio para pausar o reanudar.</span>
       </figcaption>
     </figure>

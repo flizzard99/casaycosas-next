@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   title: BIBLIAS_PERSONALIZADAS.titulo,
   description: BIBLIAS_PERSONALIZADAS.descripcion,
   alternates: { canonical: BIBLIAS_PERSONALIZADAS.href },
-  openGraph: { images: ['/biblias-personalizadas/biblia-lavanda.webp'] }
+  openGraph: { images: ['/biblias-personalizadas/portada-eden.webp'] }
 };
 
 export default async function BibliasPersonalizadasPage() {
