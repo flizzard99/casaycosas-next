@@ -41,7 +41,7 @@ export default function CotizarBiblia({ codigo, nombre, portada, onPortada }: {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {PORTADAS_BIBLIA.map(opcion => (
               <label key={opcion.id} className="shop-panel grid cursor-pointer justify-items-center gap-1.5 rounded-lg border p-2 text-center text-sm has-[:checked]:border-[var(--shop-accent)]">
-                <Image src={opcion.imagen} alt="" width={54} height={88} className="object-contain" />
+                <Image src={opcion.imagen} alt="" width={72} height={72} className="rounded-md object-contain" />
                 {opcion.nombre}
                 <input type="radio" name="Modelo de portada" value={opcion.nombre} checked={portada?.id === opcion.id} onChange={() => onPortada(opcion)} required className="shop-checkbox size-4" />
               </label>

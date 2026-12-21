@@ -37,7 +37,7 @@ const nextConfig = {
     remotePatterns: origenesImagenes.map(hostname => ({ protocol: 'https', hostname }))
   },
   outputFileTracingIncludes: {
-    '/api/productos/*/foto-sellada/*': ['./public/*.{png,jpg,jpeg,webp,avif}', './public/biblias-personalizadas/recorte-*.webp']
+    '/api/productos/*/foto-sellada/*': ['./public/*.{png,jpg,jpeg,webp,avif}', './public/biblias-personalizadas/{recorte,portada}-*.webp']
   },
   poweredByHeader: false,
   compiler: {

@@ -5,7 +5,7 @@ export const SERVICIOS_BIBLIA = {
     nombre: 'Personalización básica',
     categoria: 'Personalización',
     descripcion: 'Biblia con un diseño de portada ya preparado. Puedes agregar el nombre que quieras.',
-    imagen: '/biblias-personalizadas/recorte-lavanda.webp'
+    imagen: '/biblias-personalizadas/portada-spring-garden.webp'
   },
   'personalizacion-full': {
     nombre: 'Personalización full',
@@ -17,7 +17,7 @@ export const SERVICIOS_BIBLIA = {
     nombre: 'Restauración básica',
     categoria: 'Restauración',
     descripcion: 'Cambiamos la portada de tu Biblia. Elige entre los modelos de portada ya creados.',
-    imagen: '/biblias-personalizadas/recorte-marfil.webp'
+    imagen: '/biblias-personalizadas/portada-cuero-cafe.webp'
   },
   'restauracion-full': {
     nombre: 'Restauración full',
@@ -30,12 +30,18 @@ export const SERVICIOS_BIBLIA = {
 export type ServicioBiblia = keyof typeof SERVICIOS_BIBLIA;
 
 export const PORTADAS_BIBLIA = [
-  { id: 'lavanda', nombre: 'Lavanda botánica' },
-  { id: 'verde', nombre: 'Verde clásico' },
-  { id: 'marfil', nombre: 'Marfil floral' },
-  { id: 'canela', nombre: 'Canela grabada' },
-  { id: 'azul', nombre: 'Azul noche' }
-].map(portada => ({ ...portada, imagen: `/biblias-personalizadas/recorte-${portada.id}.webp` }));
+  { id: 'cuero-bicolor', nombre: 'Cuero Bicolor' },
+  { id: 'cuero-cafe', nombre: 'Cuero Café' },
+  { id: 'cuero-negro', nombre: 'Cuero Negro' },
+  { id: 'glass', nombre: 'Glass' },
+  { id: 'kingfisher', nombre: 'Kingfisher' },
+  { id: 'leon-2', nombre: 'León 2' },
+  { id: 'leon-3', nombre: 'León 3' },
+  { id: 'eden', nombre: 'Edén' },
+  { id: 'leon-vidrio', nombre: 'León Vidrio' },
+  { id: 'spring-garden', nombre: 'Spring Garden' },
+  { id: 'the-gardener', nombre: 'The Gardener' }
+].map(portada => ({ ...portada, imagen: `/biblias-personalizadas/portada-${portada.id}.webp` }));
 
 export type PortadaBiblia = (typeof PORTADAS_BIBLIA)[number];
 

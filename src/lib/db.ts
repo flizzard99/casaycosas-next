@@ -152,6 +152,24 @@ async function initializeSchema() {
         );
       }
     }
+    const portadas = await client.query(
+      "INSERT INTO app_migrations (key) VALUES ('catalogo-portadas-biblia-v1') ON CONFLICT DO NOTHING"
+    );
+    if (portadas.rowCount) {
+      const anteriores = {
+        'personalizacion-basica': '/biblias-personalizadas/recorte-lavanda.webp',
+        'restauracion-basica': '/biblias-personalizadas/recorte-marfil.webp'
+      } as const;
+      for (const codigo of Object.keys(anteriores) as (keyof typeof anteriores)[]) {
+        await client.query(
+          `UPDATE productos
+           SET image_url = CASE WHEN image_url = $2 THEN $3 ELSE image_url END,
+               images = array_replace(images, $2, $3)
+           WHERE servicio_biblia = $1 AND (image_url = $2 OR $2 = ANY(images))`,
+          [codigo, anteriores[codigo], SERVICIOS_BIBLIA[codigo].imagen]
+        );
+      }
+    }
     await migrarProductosPorColor(client);
     await client.query('COMMIT');
   } catch (error) {
