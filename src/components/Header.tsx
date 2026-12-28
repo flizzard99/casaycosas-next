@@ -2,6 +2,7 @@
 
 import { BIBLIAS_PERSONALIZADAS, LINEAS, type Linea } from '@/lib/lineas';
 import ThemeToggle from './ThemeToggle';
+import BuscadorProductos from './BuscadorProductos';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -55,6 +56,7 @@ export default function Header({ linea }: { linea?: Linea }) {
           </Link>
         </nav>
         <div className="shop-tools">
+          <BuscadorProductos />
           <ThemeToggle />
           <button type="button" onClick={open} className="shop-icon-button relative"
             aria-label={count ? `Abrir carrito, ${count} productos` : 'Abrir carrito'} aria-haspopup="dialog">
