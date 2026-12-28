@@ -1,31 +1,15 @@
 'use client';
 
 import Image from 'next/image';
-import { useId, useRef, useState, type PointerEvent } from 'react';
-import { EJEMPLOS_BIBLIA, type HistoriaBiblia } from '@/lib/historiasBiblia';
+import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import type { HistoriaBiblia } from '@/lib/historiasBiblia';
 
-function Comparacion({ historia, ampliada = false }: { historia: HistoriaBiblia; ampliada?: boolean }) {
-  return (
-    <div className="biblia-historia-fotos">
-      {([['Antes', historia.antes], ['Después', historia.despues]] as const).map(([etapa, src]) => (
-        <figure key={etapa}>
-          <div className="biblia-historia-foto">
-            <Image src={src} alt={`Biblia ${etapa.toLowerCase()} de la intervención`} fill
-              sizes={ampliada ? '(max-width: 680px) 42vw, 290px' : '(max-width: 640px) 40vw, 240px'} />
-          </div>
-          <figcaption>{etapa}</figcaption>
-        </figure>
-      ))}
-    </div>
-  );
-}
-
-export default function HistoriasBiblia({ historias = EJEMPLOS_BIBLIA }: { historias?: HistoriaBiblia[] }) {
-  const ejemplos = historias === EJEMPLOS_BIBLIA;
+export default function HistoriasBiblia({ historias }: { historias?: HistoriaBiblia[] }) {
   const carrusel = useRef<HTMLUListElement>(null);
   const dialogo = useRef<HTMLDialogElement>(null);
   const origen = useRef<HTMLButtonElement | null>(null);
   const [activa, setActiva] = useState<HistoriaBiblia | null>(null);
+  const [indice, setIndice] = useState(0);
   const tituloDialogo = useId();
 
   function ajustarRealce(evento?: PointerEvent<HTMLUListElement>) {
@@ -48,11 +32,23 @@ export default function HistoriasBiblia({ historias = EJEMPLOS_BIBLIA }: { histo
   function abrir(historia: HistoriaBiblia, boton: HTMLButtonElement) {
     origen.current = boton;
     setActiva(historia);
+    setIndice(0);
     ajustarRealce();
     dialogo.current?.showModal();
   }
 
-  if (!historias.length) return null;
+  function moverVisor(paso: number) {
+    if (!activa) return;
+    const total = activa.imagenes.length;
+    setIndice(actual => (actual + paso + total) % total);
+  }
+
+  function teclas(evento: KeyboardEvent<HTMLDialogElement>) {
+    if (evento.key === 'ArrowRight') moverVisor(1);
+    if (evento.key === 'ArrowLeft') moverVisor(-1);
+  }
+
+  if (!historias?.length) return null;
 
   return (
     <section className="biblia-historias" aria-labelledby="historias-biblias">
@@ -60,24 +56,28 @@ export default function HistoriasBiblia({ historias = EJEMPLOS_BIBLIA }: { histo
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 id="historias-biblias" className="shop-display text-3xl sm:text-4xl">Historias de Biblias</h2>
-            {ejemplos && <p className="shop-muted mt-2 text-sm">Ejemplos ilustrativos de antes y después.</p>}
+            <p className="shop-muted mt-2 text-sm">Cada restauración, contada con sus fotos.</p>
           </div>
           {historias.length > 1 && <div className="biblia-historia-controles flex gap-2" data-varias={historias.length > 2}>
-            <button type="button" aria-label="Historia anterior" className="shop-page-button size-11" onClick={() => desplazar(-1)}>←</button>
-            <button type="button" aria-label="Historia siguiente" className="shop-page-button size-11" onClick={() => desplazar(1)}>→</button>
+            <button type="button" aria-label="Historia anterior" className="shop-page-button size-11" onClick={() => desplazar(-1)}>‹</button>
+            <button type="button" aria-label="Historia siguiente" className="shop-page-button size-11" onClick={() => desplazar(1)}>›</button>
           </div>}
         </div>
         <ul ref={carrusel} className="biblia-historia-lista" onPointerMove={ajustarRealce} onPointerLeave={() => ajustarRealce()}>
-          {historias.map((historia, indice) => (
-            <li key={indice}>
+          {historias.map((historia, posicion) => (
+            <li key={`${posicion}-${historia.titulo}`}>
               <article className="biblia-historia">
-                <Comparacion historia={historia} />
-                <div>
+                <button type="button" className="biblia-historia-portada" aria-haspopup="dialog"
+                  aria-label={`Ver fotos de: ${historia.titulo}`} onClick={evento => abrir(historia, evento.currentTarget)}>
+                  <Image src={historia.imagenes[0]} alt="" fill sizes="(max-width: 640px) 80vw, 360px" />
+                  {historia.imagenes.length > 1 && <span className="biblia-historia-contador">{historia.imagenes.length} fotos</span>}
+                </button>
+                <div className="biblia-historia-texto">
                   <h3 className="text-lg font-semibold">{historia.titulo}</h3>
                   <p className="biblia-historia-resumen mt-2 text-sm leading-relaxed">{historia.relato}</p>
                   <button type="button" className="mt-3 min-h-11 text-sm font-semibold underline underline-offset-4"
                     aria-haspopup="dialog" aria-label={`Ver historia: ${historia.titulo}`} onClick={evento => abrir(historia, evento.currentTarget)}>
-                    Ver historia <span aria-hidden="true">↗</span>
+                    Ver historia <span aria-hidden="true">→</span>
                   </button>
                 </div>
               </article>
@@ -85,6 +85,7 @@ export default function HistoriasBiblia({ historias = EJEMPLOS_BIBLIA }: { histo
           ))}
         </ul>
         <dialog ref={dialogo} className="biblia-historia-dialogo" aria-labelledby={tituloDialogo}
+          onKeyDown={teclas}
           onClick={evento => { if (evento.target === evento.currentTarget) dialogo.current?.close(); }}
           onClose={() => { setActiva(null); origen.current?.focus(); }}>
           <div className="p-4 sm:p-7">
@@ -93,7 +94,31 @@ export default function HistoriasBiblia({ historias = EJEMPLOS_BIBLIA }: { histo
               <button type="button" className="shop-page-button size-11 shrink-0" aria-label="Cerrar historia" onClick={() => dialogo.current?.close()}>×</button>
             </div>
             {activa && <>
-              <Comparacion historia={activa} ampliada />
+              <div className="biblia-visor">
+                <div className="biblia-visor-marco">
+                  <Image key={activa.imagenes[indice]} src={activa.imagenes[indice]} alt={`${activa.titulo}, foto ${indice + 1} de ${activa.imagenes.length}`}
+                    fill sizes="(max-width: 680px) 90vw, 560px" priority />
+                  {activa.imagenes.length > 1 && <>
+                    <button type="button" aria-label="Foto anterior" className="biblia-visor-flecha biblia-visor-flecha--izquierda" onClick={() => moverVisor(-1)}>‹</button>
+                    <button type="button" aria-label="Foto siguiente" className="biblia-visor-flecha biblia-visor-flecha--derecha" onClick={() => moverVisor(1)}>›</button>
+                  </>}
+                </div>
+                <div className="biblia-visor-barra">
+                  <span className="text-sm font-semibold" aria-live="polite">{indice + 1} / {activa.imagenes.length}</span>
+                  {activa.imagenes.length > 1 && (
+                    <ul className="biblia-visor-miniaturas" aria-label="Miniaturas de las fotos">
+                      {activa.imagenes.map((url, posicion) => (
+                        <li key={`${posicion}-${url}`}>
+                          <button type="button" aria-label={`Ver foto ${posicion + 1}`} aria-current={posicion === indice ? 'true' : undefined}
+                            onClick={() => setIndice(posicion)}>
+                            <Image src={url} alt="" fill sizes="64px" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
               <p className="mt-4 whitespace-pre-line text-sm leading-relaxed">{activa.relato}</p>
             </>}
           </div>

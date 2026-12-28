@@ -5,7 +5,7 @@ import { checkAdminRateLimit } from '@/lib/adminRateLimit';
 import { SESSION_COOKIE_NAME } from '@/lib/auth';
 import { verifyCsrf } from '@/lib/csrf';
 import { saveHistoriasBiblia } from '@/lib/db';
-import { MAX_HISTORIAS_BIBLIA } from '@/lib/historiasBiblia';
+import { MAX_HISTORIAS_BIBLIA, MAX_IMAGENES_HISTORIA } from '@/lib/historiasBiblia';
 import { esImagenPublicaR2 } from '@/lib/imagenPublicaR2';
 import { BIBLIAS_PERSONALIZADAS } from '@/lib/lineas';
 
@@ -24,14 +24,14 @@ export async function PUT(req: NextRequest) {
 
   const historias = [];
   for (const dato of datos) {
-    const { titulo, relato, antes, despues } = dato ?? {};
+    const { titulo, relato, imagenes } = dato ?? {};
     if (typeof titulo !== 'string' || !titulo.trim() || titulo.length > 90 ||
         typeof relato !== 'string' || !relato.trim() || relato.length > 600 ||
-        typeof antes !== 'string' || antes.length > 500 || !esImagenPublicaR2(antes) ||
-        typeof despues !== 'string' || despues.length > 500 || !esImagenPublicaR2(despues)) {
-      return NextResponse.json({ error: 'Cada historia necesita título, relato y sus dos fotos.' }, { status: 400 });
+        !Array.isArray(imagenes) || imagenes.length < 1 || imagenes.length > MAX_IMAGENES_HISTORIA ||
+        !imagenes.every((url) => typeof url === 'string' && url.length <= 500 && esImagenPublicaR2(url))) {
+      return NextResponse.json({ error: `Cada historia necesita título, relato y entre 1 y ${MAX_IMAGENES_HISTORIA} fotos.` }, { status: 400 });
     }
-    historias.push({ titulo: titulo.trim(), relato: relato.trim(), antes, despues });
+    historias.push({ titulo: titulo.trim(), relato: relato.trim(), imagenes: [...imagenes] });
   }
 
   try {

@@ -1,23 +1,27 @@
 export type HistoriaBiblia = {
   titulo: string;
   relato: string;
-  antes: string;
-  despues: string;
+  imagenes: string[];
 };
 
 export const MAX_HISTORIAS_BIBLIA = 6;
+export const MAX_IMAGENES_HISTORIA = 15;
 
-export const EJEMPLOS_BIBLIA: HistoriaBiblia[] = [
-  {
-    titulo: 'Una portada floral en lavanda',
-    relato: 'Una cubierta marcada por el uso puede renovarse con una encuadernación en lavanda y detalles botánicos, conservando las páginas de la Biblia.',
-    antes: '/biblias-personalizadas/antes-lavanda.webp',
-    despues: '/biblias-personalizadas/recorte-lavanda.webp'
-  },
-  {
-    titulo: 'Un nuevo acabado en verde',
-    relato: 'Para una Biblia con las esquinas y el lomo desgastados, una nueva cubierta verde con detalles dorados recupera el acabado clásico.',
-    antes: '/biblias-personalizadas/antes-verde.webp',
-    despues: '/biblias-personalizadas/recorte-verde.webp'
-  }
-];
+export function normalizarHistoriasBiblia(valor: unknown): HistoriaBiblia[] | undefined {
+  if (!Array.isArray(valor)) return undefined;
+  return valor.flatMap((item: unknown) => {
+    if (!item || typeof item !== 'object') return [];
+    const historia = item as Record<string, unknown>;
+    const fotos = Array.isArray(historia.imagenes)
+      ? historia.imagenes
+      : [historia.antes, historia.despues];
+    const imagenes = fotos
+      .filter((url): url is string => typeof url === 'string' && url.length > 0)
+      .slice(0, MAX_IMAGENES_HISTORIA);
+    return [{
+      titulo: typeof historia.titulo === 'string' ? historia.titulo : '',
+      relato: typeof historia.relato === 'string' ? historia.relato : '',
+      imagenes
+    }];
+  });
+}

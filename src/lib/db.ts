@@ -1,4 +1,4 @@
-import type { HistoriaBiblia } from './historiasBiblia';
+import { normalizarHistoriasBiblia, type HistoriaBiblia } from './historiasBiblia';
 import { SERVICIOS_BIBLIA, type ServicioBiblia } from './serviciosBiblia';
 import { Pool } from 'pg';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -1203,7 +1203,7 @@ export async function getConfig(): Promise<Config> {
     ordenCategorias: config.category_order_by_line ?? {},
     ordenSubcategorias: config.subcategory_order ?? {},
     diseno,
-    historiasBiblia: Array.isArray(config.historias_biblia) ? config.historias_biblia : undefined,
+    historiasBiblia: normalizarHistoriasBiblia(config.historias_biblia),
     featured: {
       productIds: Array.isArray(featured?.productIds) ? [...new Set<number>(featured.productIds)].slice(0, MAX_DESTACADOS) : [],
       title: typeof featured?.title === 'string' && featured.title.trim() ? featured.title : TITULO_DESTACADOS
