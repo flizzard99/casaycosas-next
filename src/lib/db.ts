@@ -580,13 +580,36 @@ export async function tomarCorreosPendientes(pedidoId?: number) {
 
 export async function encolarBoletaPedido(id: number, boleta: Buffer) {
   await ensurePedidosSchema();
-  const { rowCount } = await getPool().query(
+  const pool = getPool();
+  const { rowCount: retenidos } = await pool.query(
+    `UPDATE correo_pedidos c SET evento = 'boleta', boleta_pdf = $2, proximo_at = NOW()
+     FROM pedidos p
+     WHERE c.pedido_id = $1 AND p.id = c.pedido_id AND c.evento = 'confirmado' AND c.estado = 'pendiente'
+       AND c.intentos = 0 AND c.proximo_at = 'infinity'::timestamptz
+       AND NOT EXISTS (SELECT 1 FROM correo_pedidos b WHERE b.pedido_id = $1 AND b.evento = 'boleta')
+       AND p.estado = 'confirmado' AND p.eliminado_at IS NULL AND p.pago_estado IS DISTINCT FROM 'revision'
+       AND NULLIF(p.cliente_email, '') IS NOT NULL`, [id, boleta]
+  );
+  if (retenidos) return true;
+  const { rowCount } = await pool.query(
     `INSERT INTO correo_pedidos (pedido_id, evento, boleta_pdf)
      SELECT id, 'boleta', $2 FROM pedidos
      WHERE id = $1 AND estado = 'confirmado' AND eliminado_at IS NULL
        AND pago_estado IS DISTINCT FROM 'revision' AND NULLIF(cliente_email, '') IS NOT NULL
      FOR UPDATE
      ON CONFLICT (pedido_id, evento) DO NOTHING`, [id, boleta]
+  );
+  return Boolean(rowCount);
+}
+
+export async function liberarCorreoConfirmacion(id: number) {
+  await ensurePedidosSchema();
+  const { rowCount } = await getPool().query(
+    `UPDATE correo_pedidos c SET proximo_at = NOW()
+     FROM pedidos p
+     WHERE c.pedido_id = $1 AND p.id = c.pedido_id AND c.evento = 'confirmado' AND c.estado = 'pendiente'
+       AND c.intentos = 0 AND c.proximo_at = 'infinity'::timestamptz
+       AND p.estado = 'confirmado' AND p.eliminado_at IS NULL AND p.pago_estado IS DISTINCT FROM 'revision'`, [id]
   );
   return Boolean(rowCount);
 }
@@ -823,7 +846,7 @@ export async function getPedidosAdmin(estado: EstadoPedido | 'revision' | 'sin_r
       ) detalle ON true
       LEFT JOIN LATERAL (
         SELECT json_agg(json_build_object('id', c.id, 'evento', c.evento, 'estado', COALESCE(e.estado, c.estado),
-          'intentos', c.intentos, 'error', c.error) ORDER BY c.id) AS correos
+          'intentos', c.intentos, 'error', c.error, 'retenido', c.proximo_at = 'infinity'::timestamptz) ORDER BY c.id) AS correos
         FROM correo_pedidos c LEFT JOIN correo_entregas e ON e.proveedor_id = c.proveedor_id
         WHERE c.pedido_id = p.id
       ) avisos ON true

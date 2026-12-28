@@ -964,6 +964,15 @@ export default function AdminDashboard({ onLogout, sesion }: { onLogout: () => v
                               ))}
                               {!ped.correos?.length && <li>Sin avisos registrados.</li>}
                             </ul>
+                            {!enPapelera && ped.correos?.some(correo => correo.retenido) && (
+                              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-50 p-2 text-amber-900">
+                                <span>Correo de confirmación retenido hasta subir la boleta.</span>
+                                <button type="button" disabled={!!ocupado} className="min-h-9 rounded border border-amber-900/30 px-2 font-semibold"
+                                  onClick={() => actualizarOperacion(ped.id, { accion: 'liberar' }, 'Correo de confirmación enviado sin boleta.')}>
+                                  Enviar sin boleta
+                                </button>
+                              </div>
+                            )}
                             <ul className="mt-2 border-t border-verde-noche/10 pt-2">
                               {ped.documentos_tributarios?.map(doc => (
                                 <li key={`${doc.tipo}-${doc.folio}`}>{doc.tipo === 'nota_credito' ? 'Nota de crédito' : doc.tipo} · Folio {doc.folio} · {doc.fecha}</li>

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { SESSION_COOKIE_NAME } from '@/lib/auth';
 import { checkAdminRateLimit } from '@/lib/adminRateLimit';
 import { verifyCsrf } from '@/lib/csrf';
-import { encolarBoletaPedido, reencolarCorreo, registrarDocumentoPedido } from '@/lib/db';
+import { encolarBoletaPedido, liberarCorreoConfirmacion, reencolarCorreo, registrarDocumentoPedido } from '@/lib/db';
 import { programarCorreos } from '@/lib/procesarCorreos';
 import { registrarErrorOperacion } from '@/lib/registroOperacion';
 import { leerBoletaPdf } from '@/lib/boletaPdf';
@@ -34,6 +34,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (body?.accion === 'reenviar' && Number.isInteger(body.correoId) && body.correoId > 0 && body.correoId <= 2147483647) {
       if (!await reencolarCorreo(Number(id), body.correoId)) {
         return NextResponse.json({ error: 'El correo ya está en cola o ya no admite reenvío.' }, { status: 409 });
+      }
+      programarCorreos(Number(id));
+      return NextResponse.json({ ok: true });
+    }
+    if (body?.accion === 'liberar') {
+      if (!await liberarCorreoConfirmacion(Number(id))) {
+        return NextResponse.json({ error: 'El correo de confirmación ya no está en espera.' }, { status: 409 });
       }
       programarCorreos(Number(id));
       return NextResponse.json({ ok: true });

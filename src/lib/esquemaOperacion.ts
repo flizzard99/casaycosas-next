@@ -1,6 +1,6 @@
 export type EventoCorreo = 'creado' | 'confirmado' | 'cancelado' | 'despachado' | 'boleta';
 export type EstadoCorreo = 'pendiente' | 'aceptado' | 'entregado' | 'rebotado' | 'fallido' | 'omitido';
-export type CorreoPedido = { id: number; evento: EventoCorreo; estado: EstadoCorreo; intentos: number; error: string | null };
+export type CorreoPedido = { id: number; evento: EventoCorreo; estado: EstadoCorreo; intentos: number; error: string | null; retenido?: boolean };
 export type DocumentoPedido = { tipo: 'boleta' | 'factura' | 'nota_credito'; folio: string; fecha: string };
 export type EstadoReporte = 'abierto' | 'en_proceso' | 'resuelto' | 'descartado';
 export type ReporteProblema = {
@@ -75,7 +75,10 @@ export const esquemaOperacion = `
     ELSIF NEW.despachado_at IS NOT NULL AND OLD.despachado_at IS NULL THEN aviso := 'despachado';
     END IF;
     IF aviso IS NOT NULL THEN
-      INSERT INTO public.correo_pedidos (pedido_id, evento) VALUES (NEW.id, aviso)
+      INSERT INTO public.correo_pedidos (pedido_id, evento, proximo_at)
+        VALUES (NEW.id, aviso, CASE
+          WHEN aviso = 'confirmado' AND COALESCE(NEW.metodo_pago, CASE WHEN NEW.pago_referencia IS NOT NULL THEN 'tarjeta' END) = 'tarjeta'
+          THEN 'infinity'::timestamptz ELSE NOW() END)
         ON CONFLICT (pedido_id, evento) DO NOTHING;
     END IF;
     RETURN NEW;
