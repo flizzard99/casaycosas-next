@@ -4,7 +4,7 @@ export type HistoriaBiblia = {
   imagenes: string[];
 };
 
-export const MAX_HISTORIAS_BIBLIA = 6;
+export const MAX_HISTORIAS_BIBLIA = 15;
 export const MAX_IMAGENES_HISTORIA = 15;
 
 export function normalizarHistoriasBiblia(valor: unknown): HistoriaBiblia[] | undefined {

@@ -877,10 +877,13 @@ html[data-tienda-tema='oscuro'] .shop-danger { color: #ffa7ad; }
   from { opacity: 0; transform: translateY(12px) scale(.97); }
 }
 @media (min-width: 37rem) {
-  .biblia-historia { grid-template-columns: 1.1fr 1fr; }
+  .biblia-historia-lista { grid-auto-columns: calc((100% - 1.5rem) / 2); }
 }
 @media (min-width: 68rem) {
-  .biblia-historia-lista { grid-auto-columns: calc((100% - 1.5rem) / 2); }
+  .biblia-historia-lista { grid-auto-columns: calc((100% - 3rem) / 3); gap: 1.5rem; }
+  .biblia-historia { padding: .7rem; gap: .75rem; }
+  .biblia-historia-texto h3 { font-size: 1rem; }
+  .biblia-historia-resumen { -webkit-line-clamp: 2; }
   .biblia-historia-controles[data-varias='false'] { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {

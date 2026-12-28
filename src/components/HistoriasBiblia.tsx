@@ -1,16 +1,33 @@
 'use client';
 
 import Image from 'next/image';
-import { useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { HistoriaBiblia } from '@/lib/historiasBiblia';
+
+const INTERVALO_AUTOMATICO_MS = 3000;
 
 export default function HistoriasBiblia({ historias }: { historias?: HistoriaBiblia[] }) {
   const carrusel = useRef<HTMLUListElement>(null);
   const dialogo = useRef<HTMLDialogElement>(null);
   const origen = useRef<HTMLButtonElement | null>(null);
+  const pausado = useRef(false);
   const [activa, setActiva] = useState<HistoriaBiblia | null>(null);
   const [indice, setIndice] = useState(0);
   const tituloDialogo = useId();
+
+  useEffect(() => {
+    const lista = carrusel.current;
+    if (!lista || (historias?.length ?? 0) < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const avanzar = setInterval(() => {
+      if (pausado.current || dialogo.current?.open) return;
+      const [primera, segunda] = lista.children;
+      if (!(primera instanceof HTMLElement)) return;
+      const paso = segunda instanceof HTMLElement ? segunda.offsetLeft - primera.offsetLeft : primera.offsetWidth;
+      const alFinal = lista.scrollLeft + lista.clientWidth >= lista.scrollWidth - 4;
+      lista.scrollTo({ left: alFinal ? 0 : lista.scrollLeft + paso });
+    }, INTERVALO_AUTOMATICO_MS);
+    return () => clearInterval(avanzar);
+  }, [historias?.length]);
 
   function ajustarRealce(evento?: PointerEvent<HTMLUListElement>) {
     if (evento && (evento.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
@@ -63,7 +80,11 @@ export default function HistoriasBiblia({ historias }: { historias?: HistoriaBib
             <button type="button" aria-label="Historia siguiente" className="shop-page-button size-11" onClick={() => desplazar(1)}>›</button>
           </div>}
         </div>
-        <ul ref={carrusel} className="biblia-historia-lista" onPointerMove={ajustarRealce} onPointerLeave={() => ajustarRealce()}>
+        <ul ref={carrusel} className="biblia-historia-lista" onPointerMove={ajustarRealce}
+          onPointerEnter={() => { pausado.current = true; }}
+          onPointerLeave={() => { pausado.current = false; ajustarRealce(); }}
+          onFocus={() => { pausado.current = true; }}
+          onBlur={() => { pausado.current = false; }}>
           {historias.map((historia, posicion) => (
             <li key={`${posicion}-${historia.titulo}`}>
               <article className="biblia-historia">
