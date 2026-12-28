@@ -73,8 +73,8 @@ export default function BuscadorProductos() {
       </button>
 
       {abierto && (
-        <div className="buscador-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) cerrar(); }}>
-          <div role="dialog" aria-modal="true" aria-label="Buscar productos" className="buscador-panel shop-panel">
+        <div className="overlay-tienda" onMouseDown={(e) => { if (e.target === e.currentTarget) cerrar(); }}>
+          <div role="dialog" aria-modal="true" aria-label="Buscar productos" className="panel-tienda shop-panel">
             <div className="buscador-campo">
               <input ref={inputRef} type="search" value={consulta} onChange={(e) => setConsulta(e.target.value)}
                 placeholder="Busca un producto, por ejemplo: mate, biblia…"

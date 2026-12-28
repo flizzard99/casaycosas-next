@@ -9,7 +9,7 @@ import { precioActual, precioComprable } from './precios';
 import { claveArticulo, ENVIO_CHILE, MARGEN_CONFIRMACION_TARJETA_MINUTOS, TRANSFERENCIA_RESERVA_HORAS, type DatosTransferencia, type ItemCompra, type MetodoPago } from './checkout';
 import type { Config, DisenoSeccion, FeaturedConfig, Producto, ProductoInput, Variante } from './types';
 import { MAX_PRODUCT_IMAGES } from './uploadLimits';
-import { esquemaOperacion, type CorreoPedido, type DocumentoPedido, type EventoCorreo } from './esquemaOperacion';
+import { esquemaOperacion, type CorreoPedido, type DocumentoPedido, type EstadoReporte, type EventoCorreo, type ReporteProblema } from './esquemaOperacion';
 
 export function parseIdOrBadRequest(id: string): number | null {
   const parsed = parseInt(id, 10);
@@ -1474,4 +1474,32 @@ export async function registrarPagoMercadoPago(pago: { referencia: string; id: s
   } finally {
     client.release();
   }
+}
+
+export async function crearReporteProblema(datos: { descripcion: string; contacto: string | null; pagina: string | null }) {
+  await ensurePedidosSchema();
+  const { rows } = await getPool().query<{ id: number }>(
+    `INSERT INTO reportes_problemas (descripcion, contacto, pagina) VALUES ($1, $2, $3) RETURNING id`,
+    [datos.descripcion, datos.contacto, datos.pagina]
+  );
+  return rows[0].id;
+}
+
+export async function listarReportesProblema(): Promise<ReporteProblema[]> {
+  await ensurePedidosSchema();
+  const { rows } = await getPool().query<ReporteProblema>(
+    `SELECT id, created_at::text, descripcion, contacto, pagina, estado, resuelto_at::text
+     FROM reportes_problemas ORDER BY (estado IN ('resuelto', 'descartado')), created_at DESC LIMIT 300`
+  );
+  return rows;
+}
+
+export async function actualizarEstadoReporte(id: number, estado: EstadoReporte) {
+  await ensurePedidosSchema();
+  const { rowCount } = await getPool().query(
+    `UPDATE reportes_problemas SET estado = $2,
+       resuelto_at = CASE WHEN $2 IN ('resuelto', 'descartado') THEN NOW() ELSE NULL END
+     WHERE id = $1`, [id, estado]
+  );
+  return Boolean(rowCount);
 }

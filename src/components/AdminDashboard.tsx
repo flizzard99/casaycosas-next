@@ -1,6 +1,7 @@
 'use client';
 
 import AccesosAdmin from './AccesosAdmin';
+import ReportesAdmin from './ReportesAdmin';
 import AdminIcon from './AdminIcon';
 import { categoriasDeLinea, LINEAS, claveSubcategoria, grupoProducto, lineaProducto, productoEnLinea, subcategoriaProducto, nombresSubcategorias, normalizarBusqueda, type Linea } from '@/lib/lineas';
 import { compararOrdenCatalogo, compararRecientes } from '@/lib/ordenCatalogo';
@@ -31,7 +32,7 @@ const FEATURED_DEFAULT: Pick<Config, 'featured' | 'featuredByLine'> = {
 };
 const PAGE_SIZE = 24;
 
-type Vista = 'productos' | 'categorias' | 'destacados' | 'pedidos' | 'diseno' | 'accesos';
+type Vista = 'productos' | 'categorias' | 'destacados' | 'pedidos' | 'diseno' | 'reportes' | 'accesos';
 type FiltroEstado = 'todos' | 'en-stock' | 'agotado' | 'ocultos' | 'remate' | 'pendiente_revision';
 const ESTADOS_PEDIDO = {
   sin_revisar: 'Nuevos · sin revisar',
@@ -45,7 +46,7 @@ const ESTADOS_PEDIDO = {
   todos: 'Todos'
 } as const;
 type FiltroPedido = keyof typeof ESTADOS_PEDIDO;
-const VISTAS: Vista[] = ['productos', 'pedidos', 'categorias', 'destacados', 'diseno', 'accesos'];
+const VISTAS: Vista[] = ['productos', 'pedidos', 'categorias', 'destacados', 'diseno', 'reportes', 'accesos'];
 
 type ResumenNotificaciones = {
   pendientes: number;
@@ -482,6 +483,7 @@ export default function AdminDashboard({ onLogout, sesion }: { onLogout: () => v
     { id: 'categorias', label: 'Orden del catálogo', mobileLabel: 'Catálogo' },
     { id: 'destacados', label: 'Más vendidos', mobileLabel: 'Destacados' },
     { id: 'diseno', label: 'Diseño' },
+    { id: 'reportes', label: 'Reportes' },
   ];
   if (sesion.propietario) navItems.push({ id: 'accesos', label: 'Accesos' });
 
@@ -633,6 +635,7 @@ export default function AdminDashboard({ onLogout, sesion }: { onLogout: () => v
             </div>
           )}
           {vista === 'accesos' && sesion.propietario && sesion.email && <AccesosAdmin propietario={sesion.email} />}
+          {vista === 'reportes' && <ReportesAdmin />}
           {/* Productos */}
           {vista === 'productos' && (
             <>

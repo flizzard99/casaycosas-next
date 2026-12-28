@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { tienda } from '@/lib/config';
 import { BIBLIAS_PERSONALIZADAS, LINEAS } from '@/lib/lineas';
 import { ENLACES_LEGALES } from '@/lib/legal';
+import ReportarProblema from './ReportarProblema';
 
 export default function Footer() {
   const telefono = tienda.whatsappNumber.replace(/\D/g, '');
@@ -35,6 +36,7 @@ export default function Footer() {
           <Link href="/seguimiento">Seguir pedido</Link>
           <a href={tienda.whatsappUrl} target="_blank" rel="noopener noreferrer">Ayuda por WhatsApp</a>
           <a href={tienda.instagramUrl} target="_blank" rel="noopener noreferrer">Instagram</a>
+          <ReportarProblema />
         </nav>
 
         <nav aria-labelledby="footer-legal" className="shop-footer-group shop-footer-legal">

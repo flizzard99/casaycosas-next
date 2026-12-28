@@ -961,8 +961,8 @@ html[data-tienda-tema='oscuro'] .shop[data-linea='remate'] {
 .shop-campaign .shop-eyebrow, .shop-campaign .shop-section-description { color: #fff; }
 .shop-campaign .shop-button { background: #fff7ed; color: #302334; }
 
-.buscador-overlay { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: center; align-items: flex-start; padding: 5.5rem 1rem 1rem; background: rgba(20, 28, 22, .45); }
-.buscador-panel { width: 100%; max-width: 36rem; max-height: 80vh; display: flex; flex-direction: column; border-radius: .75rem; border: 1px solid var(--shop-line); overflow: hidden; }
+.overlay-tienda { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: center; align-items: flex-start; padding: 5.5rem 1rem 1rem; background: rgba(20, 28, 22, .45); }
+.panel-tienda { width: 100%; max-width: 36rem; max-height: 80vh; display: flex; flex-direction: column; border-radius: .75rem; border: 1px solid var(--shop-line); overflow: hidden; }
 .buscador-campo { display: flex; align-items: center; gap: .5rem; padding: .75rem; border-bottom: 1px solid var(--shop-line); }
 .buscador-input { flex: 1; min-width: 0; background: transparent; color: var(--shop-ink); border: 0; outline: none; font-size: 1rem; padding: .4rem .25rem; }
 .buscador-input::placeholder { color: var(--shop-muted); }
@@ -975,3 +975,17 @@ html[data-tienda-tema='oscuro'] .shop[data-linea='remate'] {
 .buscador-nombre { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .buscador-meta { font-size: .8rem; color: var(--shop-muted); }
 .buscador-precio { font-weight: 600; white-space: nowrap; color: var(--shop-accent); }
+.shop-footer-link { width: fit-content; padding: 0; border: 0; background: none; color: inherit; font: inherit; line-height: 1.35; text-align: left; text-underline-offset: .2rem; cursor: pointer; }
+.shop-footer-link:hover, .shop-footer-link:focus-visible { text-decoration: underline; }
+.reporte-form { display: grid; gap: .85rem; padding: 1rem; overflow-y: auto; }
+.reporte-form label { display: grid; gap: .3rem; font-size: .9rem; font-weight: 600; }
+.reporte-form textarea, .reporte-form input[type='email'] { width: 100%; padding: .55rem .7rem; border: 1px solid var(--shop-line); border-radius: .5rem; background: var(--shop-bg); color: var(--shop-ink); font: inherit; font-weight: 400; }
+.reporte-form textarea { min-height: 7rem; resize: vertical; }
+.reporte-form textarea:focus, .reporte-form input:focus { outline: 2px solid var(--shop-accent); outline-offset: 1px; }
+.reporte-trampa { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.reporte-acciones { display: flex; justify-content: flex-end; gap: .5rem; }
+.reporte-acciones button { min-height: 2.5rem; padding: .45rem .9rem; border-radius: .5rem; border: 1px solid var(--shop-line); font-weight: 600; }
+.reporte-acciones button[type='submit'] { background: var(--shop-accent); color: var(--shop-on-accent); border-color: var(--shop-accent); }
+.reporte-acciones button:disabled { opacity: .5; cursor: default; }
+.reporte-aviso { font-size: .9rem; }
+.reporte-aviso[data-error='true'] { color: #b42318; }

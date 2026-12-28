@@ -2,6 +2,11 @@ export type EventoCorreo = 'creado' | 'confirmado' | 'cancelado' | 'despachado' 
 export type EstadoCorreo = 'pendiente' | 'aceptado' | 'entregado' | 'rebotado' | 'fallido' | 'omitido';
 export type CorreoPedido = { id: number; evento: EventoCorreo; estado: EstadoCorreo; intentos: number; error: string | null };
 export type DocumentoPedido = { tipo: 'boleta' | 'factura' | 'nota_credito'; folio: string; fecha: string };
+export type EstadoReporte = 'abierto' | 'en_proceso' | 'resuelto' | 'descartado';
+export type ReporteProblema = {
+  id: number; created_at: string; descripcion: string; contacto: string | null;
+  pagina: string | null; estado: EstadoReporte; resuelto_at: string | null;
+};
 
 export const esquemaOperacion = `
   ALTER TABLE public.pedidos ADD COLUMN IF NOT EXISTS documentos_tributarios JSONB NOT NULL DEFAULT '[]'::jsonb;
@@ -43,6 +48,16 @@ export const esquemaOperacion = `
     ultimo_mantenimiento TIMESTAMPTZ NOT NULL
   );
   ALTER TABLE public.operacion_tienda ENABLE ROW LEVEL SECURITY;
+  CREATE TABLE IF NOT EXISTS public.reportes_problemas (
+    id SERIAL PRIMARY KEY,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    descripcion TEXT NOT NULL CHECK (char_length(descripcion) BETWEEN 1 AND 2000),
+    contacto TEXT,
+    pagina TEXT,
+    estado TEXT NOT NULL DEFAULT 'abierto' CHECK (estado IN ('abierto', 'en_proceso', 'resuelto', 'descartado')),
+    resuelto_at TIMESTAMPTZ
+  );
+  ALTER TABLE public.reportes_problemas ENABLE ROW LEVEL SECURITY;
 
   CREATE OR REPLACE FUNCTION public.registrar_correo_pedido() RETURNS trigger
     LANGUAGE plpgsql SET search_path = '' AS $operacion$
