@@ -32,7 +32,7 @@ const FEATURED_DEFAULT: Pick<Config, 'featured' | 'featuredByLine'> = {
 };
 const PAGE_SIZE = 24;
 
-type Vista = 'productos' | 'categorias' | 'destacados' | 'pedidos' | 'diseno' | 'reportes' | 'accesos';
+type Vista = 'productos' | 'categorias' | 'destacados' | 'pedidos' | 'diseno' | 'historias' | 'reportes' | 'accesos';
 type FiltroEstado = 'todos' | 'en-stock' | 'agotado' | 'ocultos' | 'remate' | 'pendiente_revision';
 const ESTADOS_PEDIDO = {
   sin_revisar: 'Nuevos · sin revisar',
@@ -46,7 +46,7 @@ const ESTADOS_PEDIDO = {
   todos: 'Todos'
 } as const;
 type FiltroPedido = keyof typeof ESTADOS_PEDIDO;
-const VISTAS: Vista[] = ['productos', 'pedidos', 'categorias', 'destacados', 'diseno', 'reportes', 'accesos'];
+const VISTAS: Vista[] = ['productos', 'pedidos', 'categorias', 'destacados', 'diseno', 'historias', 'reportes', 'accesos'];
 
 type ResumenNotificaciones = {
   pendientes: number;
@@ -483,6 +483,7 @@ export default function AdminDashboard({ onLogout, sesion }: { onLogout: () => v
     { id: 'categorias', label: 'Orden del catálogo', mobileLabel: 'Catálogo' },
     { id: 'destacados', label: 'Más vendidos', mobileLabel: 'Destacados' },
     { id: 'diseno', label: 'Diseño' },
+    { id: 'historias', label: 'Historias' },
     { id: 'reportes', label: 'Reportes' },
   ];
   if (sesion.propietario) navItems.push({ id: 'accesos', label: 'Accesos' });
@@ -1084,8 +1085,11 @@ export default function AdminDashboard({ onLogout, sesion }: { onLogout: () => v
             <div className="space-y-5">
               <DisenoEditor inicial={diseno} onGuardado={(linea, actualizado) =>
                 setDiseno((prev) => ({ ...prev, [linea]: actualizado }))} />
-              <HistoriasBibliaEditor inicial={historiasBiblia} onGuardado={setHistoriasBiblia} />
             </div>
+          )}
+
+          {vista === 'historias' && !cargando && !errorCatalogo && (
+            <HistoriasBibliaEditor inicial={historiasBiblia} onGuardado={setHistoriasBiblia} />
           )}
 
           {vista === 'categorias' && !cargando && !errorCatalogo && (

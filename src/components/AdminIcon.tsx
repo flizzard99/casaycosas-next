@@ -30,6 +30,7 @@ const paths = {
   despacho: 'M2 5h13v12H8m-4 0H2V5m13 4h4l3 4v4h-2m-4 0h-1M8 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm12 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
   campana: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M9.5 21h5',
   reportes: 'M4 5h16v11H9l-5 4V5zM12 8v3m0 3h.01',
+  historias: 'M4 4h16v16H4zM4 15l4-4 3 3 3-4 6 6M15 8.5h.01',
 } as const;
 
 export default function AdminIcon({ name, className = 'size-[18px]' }: {
