@@ -11,6 +11,7 @@ import { adminFetch } from '@/lib/adminFetch';
 import { MAX_PRODUCT_IMAGES, MAX_UPLOAD_BYTES, MAX_UPLOAD_DIRECT_BYTES } from '@/lib/uploadLimits';
 import { parsearEncuadre, estilosEncuadre } from '@/lib/encuadre';
 import EncuadreEditor from './EncuadreEditor';
+import CampoPrecio from './CampoPrecio';
 
 type Props = {
   producto?: Producto | null;
@@ -348,17 +349,8 @@ export default function ProductForm({ producto, productos, onGuardado, onCancela
                 className="min-h-11 min-w-0 rounded-lg border border-verde-noche/20 px-3 text-sm" />
             </label>
             <div className="grid grid-cols-2 gap-3">
-              <label className="grid gap-1 text-sm font-medium">
-                Precio normal (CLP)
-                <input type="text" inputMode="numeric" pattern="[0-9]+" maxLength={10} required value={price} onChange={(event) => setPrice(event.target.value)}
-                  className="min-h-11 min-w-0 rounded-lg border border-verde-noche/20 px-3" />
-              </label>
-              <label className="grid gap-1 text-sm font-medium">
-                Precio oferta (CLP)
-                <input type="text" inputMode="numeric" pattern="[0-9]+" maxLength={10} value={precioOferta}
-                  onChange={(event) => setPrecioOferta(event.target.value)} placeholder="Sin oferta"
-                  className="min-h-11 min-w-0 rounded-lg border border-verde-noche/20 px-3" />
-              </label>
+              <CampoPrecio label="Precio normal (CLP)" valor={price} onChange={setPrice} required />
+              <CampoPrecio label="Precio oferta (CLP)" valor={precioOferta} onChange={setPrecioOferta} placeholder="Sin oferta" />
             </div>
             <label className="grid min-w-0 gap-1.5 text-sm font-medium">Descripción
               <textarea value={description} onChange={e => setDescription(e.target.value)} rows={2}
